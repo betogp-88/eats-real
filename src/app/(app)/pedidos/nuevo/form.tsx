@@ -16,6 +16,7 @@ const CANALES_FORM = [
   { value: "punto_venta", label: "Punto de venta" },
   { value: "shopify", label: "Shopify (captura manual)" },
   { value: "amazon", label: "Amazon (captura manual)" },
+  { value: "evento", label: "Carrito o evento" },
 ];
 
 export function PedidoForm({ productos, puntosVenta, clienteInicial, puntoVentaInicial }: { productos: Producto[]; puntosVenta: PV[]; clienteInicial?: Cliente | null; puntoVentaInicial?: string }) {

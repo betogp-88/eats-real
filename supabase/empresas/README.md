@@ -38,5 +38,8 @@ Bucket privado `legal` (lo crea `0008`), carpeta por empresa. Solo administrador
 ## Fotos de visitas
 Bucket privado `visitas` en Storage (lo crea `0004`), con carpeta por empresa (`<slug>/<punto_venta>/archivo.jpg`). Las políticas permiten subir y leer solo a miembros de esa empresa.
 
+## Conector y Shopify por empresa
+Cada proyecto de Vercel tiene sus propias variables (`SUPABASE_SERVICE_ROLE_KEY` es la misma; `SHOPIFY_*` y `CRON_SECRET` por empresa). El conector de una empresa solo escribe en su esquema y solo acepta tokens de administradores de esa empresa.
+
 ## Cambios de esquema en el futuro
 Cuando una migración nueva cambie tablas, hay que aplicarla en `public` (Eats Real) **y** en cada esquema de empresa. La plantilla es la referencia de cómo debe quedar cada esquema.

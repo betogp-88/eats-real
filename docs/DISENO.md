@@ -160,3 +160,9 @@ Un solo código para varias empresas. `public.membresias` (usuario, empresa) con
 - `juntas` (una por mes, minuta jsonb por área, acuerdos, estado borrador/cerrada) y `compromisos` (responsable, fecha límite, estado). Los compromisos pendientes de juntas anteriores se arrastran a la siguiente.
 - Números del mes se calculan en `src/lib/consejo.ts` (`kpisDelMes`) y se comparan con el mes anterior.
 - `documentos_legales` (categoría, contraparte, punto de venta, vigencia, archivo en bucket privado `legal`), `datos_empresa` (clave/valor) y `cuentas_bancarias`. Todo solo para administradores.
+
+## Dashboard semanal, conector y Shopify
+- `metas_mensuales` (mes × canal, con `total`), `metas_indicadores` (márgenes, tiendas activas…), `presupuestos` (mensual + variable por cliente nuevo), `web_diario`, `notas`, `api_tokens` (hash SHA-256; el token nunca se guarda). `productos.categoria/precio_web/precio_amazon/minimo`; `puntos_venta.ciudad/fecha_alta`; canal `evento`.
+- `src/lib/dashboard.ts` calcula el resumen del mes (avance, ritmo, proyección, márgenes, canales, ticket, clientes nuevos y recompra), marketing vs presupuesto y web.
+- Conector MCP: `src/app/api/mcp/[token]/route.ts` valida el token (hash) y la membresía admin, y sirve `src/lib/mcp.ts` con `mcp-handler`. Usa el cliente de servicio (`SUPABASE_SERVICE_ROLE_KEY`) acotado al esquema de la empresa.
+- Shopify: `src/lib/shopify.ts` (Admin GraphQL) trae pedidos con cliente y líneas por SKU, despacha FIFO los enviados, cancela los cancelados y llena `web_diario` (pedidos, ventas, carritos abandonados). Cron diario en `vercel.json` → `/api/sync/shopify` con `CRON_SECRET`; botón manual en Integraciones.

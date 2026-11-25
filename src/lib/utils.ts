@@ -32,6 +32,7 @@ export const CANALES: Record<string, string> = {
   punto_venta: "Punto de venta",
   shopify: "Shopify",
   amazon: "Amazon",
+  evento: "Carritos y eventos",
   consignacion: "Consignación (anterior)",
 };
 

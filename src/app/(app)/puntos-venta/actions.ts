@@ -15,6 +15,8 @@ function datosDe(fd: FormData) {
     direccion: String(fd.get("direccion") ?? "").trim() || null,
     modalidad: String(fd.get("modalidad") ?? "consignacion"),
     ruta_id: String(fd.get("ruta_id") ?? "") || null,
+    ciudad: String(fd.get("ciudad") ?? "").trim() || null,
+    fecha_alta: String(fd.get("fecha_alta") ?? "") || null,
     orden: Number(fd.get("orden") ?? "") || null,
     notas: String(fd.get("notas") ?? "").trim() || null,
   };
@@ -26,6 +28,7 @@ export async function crearPuntoVenta(_p: Result, fd: FormData): Promise<Result>
   if (!d.nombre) return { error: "El nombre es obligatorio." };
   const { data, error } = await supabase.rpc("crear_punto_venta", { p_datos: d });
   if (error) return { error: error.message.includes("duplicate") ? "Ya existe un punto de venta con ese nombre." : error.message };
+  await supabase.from("puntos_venta").update({ ciudad: d.ciudad, fecha_alta: d.fecha_alta ?? new Date().toISOString().slice(0, 10) }).eq("id", data);
   revalidatePath("/puntos-venta");
   revalidatePath("/inventario");
   redirect(`/puntos-venta/${data}?ok=Punto de venta creado`);

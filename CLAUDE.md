@@ -11,6 +11,7 @@ Admin interno (Next.js App Router + Supabase) para una marca de snacks. Ver `doc
 - Páginas son Server Components que consultan Supabase; mutaciones son Server Actions en `actions.ts` de cada módulo; formularios interactivos son Client Components pequeños (`form.tsx`, `acciones.tsx`).
 - Componentes base en `src/components/ui/index.tsx`; colores de marca como tokens en `globals.css` (`brand`, `brand-light`, `accent`, `cream`).
 - Multiempresa: la app lee la empresa de `src/lib/empresa.ts` (env). Tablas de negocio van al esquema de la empresa (cliente por default); `perfiles` y `membresias` siempre con `supabase.schema("public")`. Toda migración nueva se aplica en `public` y se refleja en `supabase/empresas/plantilla_empresa.sql`.
+- Rutas `/api/*` no pasan por el proxy de sesión: autentican por token (`api_tokens`) o `CRON_SECRET` y usan `createAdminClient()` (clave de servicio). Nunca exponer esa clave con `NEXT_PUBLIC_`.
 - Montos en MXN. Usar `money()`, `num()`, `fecha()` de `src/lib/utils.ts`.
 
 ## Verificación

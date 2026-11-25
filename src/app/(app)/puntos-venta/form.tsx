@@ -4,7 +4,7 @@ import { ActionForm } from "@/components/ui/client";
 import { Field } from "@/components/ui";
 import { crearPuntoVenta, actualizarPuntoVenta } from "./actions";
 
-export type PuntoVenta = { id: string; nombre: string; contacto: string | null; telefono: string | null; email: string | null; direccion: string | null; modalidad: string; ruta_id: string | null; orden: number | null; notas: string | null; activo: boolean };
+export type PuntoVenta = { id: string; nombre: string; contacto: string | null; telefono: string | null; email: string | null; direccion: string | null; modalidad: string; ruta_id: string | null; orden: number | null; ciudad?: string | null; fecha_alta?: string | null; notas: string | null; activo: boolean };
 
 type RutaOpc = { id: string; nombre: string };
 export function PuntoVentaForm({ pv, rutas = [] }: { pv?: PuntoVenta; rutas?: RutaOpc[] }) {
@@ -23,6 +23,8 @@ export function PuntoVentaForm({ pv, rutas = [] }: { pv?: PuntoVenta; rutas?: Ru
         <Field label="Celular"><input name="telefono" type="tel" defaultValue={pv?.telefono ?? ""} /></Field>
         <Field label="Correo"><input name="email" type="email" defaultValue={pv?.email ?? ""} /></Field>
         <Field label="Dirección"><input name="direccion" defaultValue={pv?.direccion ?? ""} /></Field>
+        <Field label="Ciudad"><input name="ciudad" defaultValue={pv?.ciudad ?? ""} /></Field>
+        <Field label="Fecha de alta"><input name="fecha_alta" type="date" defaultValue={pv?.fecha_alta ?? new Date().toISOString().slice(0, 10)} /></Field>
         <Field label="Ruta" hint="Las rutas se crean en Rutas y visitas">
           <select name="ruta_id" defaultValue={pv?.ruta_id ?? ""}><option value="">Sin ruta</option>{rutas.map((r) => <option key={r.id} value={r.id}>{r.nombre}</option>)}</select>
         </Field>

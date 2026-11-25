@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
-import { Menu, X, LayoutDashboard, CheckSquare, Factory, Warehouse, ShoppingCart, Receipt, BarChart3, Users, Store, Settings, Route, UserCog, Landmark, Scale } from "lucide-react";
+import { Menu, X, LayoutDashboard, CheckSquare, Factory, Warehouse, ShoppingCart, Receipt, BarChart3, Users, Store, Settings, Route, UserCog, Landmark, Scale, Gauge, Plug } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/app/(auth)/login/actions";
 import { Toast } from "@/components/ui/client";
@@ -27,12 +27,14 @@ const grupos: { titulo: string; items: Item[] }[] = [
     { href: "/resultados", label: "Resultados", icon: BarChart3, roles: ["admin"] },
   ]},
   { titulo: "Dirección", items: [
+    { href: "/resumen", label: "Dashboard", icon: Gauge, roles: ["admin"] },
     { href: "/consejo", label: "Consejo", icon: Landmark, roles: ["admin"] },
     { href: "/legal", label: "Legal", icon: Scale, roles: ["admin"] },
   ]},
   { titulo: "Configuración", items: [
     { href: "/productos", label: "Productos y almacén", icon: Settings, roles: ["admin"] },
     { href: "/usuarios", label: "Usuarios", icon: UserCog, roles: ["admin"] },
+    { href: "/integraciones", label: "Integraciones", icon: Plug, roles: ["admin"] },
   ]},
 ];
 
@@ -43,7 +45,7 @@ export function Shell({ email, rol, nombre, logo, children }: { email?: string; 
 
   return (
     <div className="flex-1 flex min-h-screen">
-      <header className="print:hidden md:hidden fixed top-0 inset-x-0 z-30 h-14 bg-brand text-white flex items-center gap-3 px-4">
+      <header className="print:hidden md:hidden fixed top-0 inset-x-0 z-30 h-14 sidebar-gradient text-white flex items-center gap-3 px-4 shadow-md">
         <button onClick={() => setOpen(true)} aria-label="Abrir menú" className="p-1 -ml-1"><Menu size={24} /></button>
         {logo}
         <span className="font-bold">{nombre} Admin</span>
@@ -52,13 +54,13 @@ export function Shell({ email, rol, nombre, logo, children }: { email?: string; 
       {open && <div className="md:hidden fixed inset-0 z-40 bg-black/40" onClick={() => setOpen(false)} />}
 
       <aside className={cn(
-        "print:hidden fixed md:sticky md:top-0 md:h-screen inset-y-0 left-0 z-50 w-64 md:w-60 shrink-0 bg-brand text-white flex flex-col transition-transform md:transition-none overflow-y-auto",
+        "print:hidden fixed md:sticky md:top-0 md:h-screen inset-y-0 left-0 z-50 w-64 md:w-[15.5rem] shrink-0 sidebar-gradient text-white flex flex-col transition-transform md:transition-none overflow-y-auto",
         open ? "translate-x-0" : "-translate-x-full md:translate-x-0",
       )}>
         <div className="flex items-center gap-3 px-5 py-5">
           {logo}
           <div className="flex-1">
-            <p className="font-bold leading-tight">{nombre}</p>
+            <p className="font-bold leading-tight tracking-tight">{nombre}</p>
             <p className="text-xs text-white/60">Admin</p>
           </div>
           <button onClick={() => setOpen(false)} aria-label="Cerrar menú" className="md:hidden p-1"><X size={22} /></button>
@@ -70,8 +72,8 @@ export function Shell({ email, rol, nombre, logo, children }: { email?: string; 
               <div className="space-y-0.5">
                 {g.items.map(({ href, label, icon: Icon, also }) => (
                   <Link key={href} href={href} onClick={() => setOpen(false)} className={cn(
-                    "flex items-center gap-3 rounded-lg px-3 py-2.5 md:py-2 text-sm transition",
-                    activo(href, also) ? "bg-white/15 text-white font-medium" : "text-white/75 hover:bg-white/10 hover:text-white",
+                    "flex items-center gap-3 rounded-xl px-3 py-2.5 md:py-2 text-sm transition-all",
+                    activo(href, also) ? "bg-white/15 text-white font-semibold shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]" : "text-white/70 hover:bg-white/8 hover:text-white hover:translate-x-0.5",
                   )}>
                     <Icon size={18} />{label}
                   </Link>
@@ -87,7 +89,7 @@ export function Shell({ email, rol, nombre, logo, children }: { email?: string; 
         </div>
       </aside>
 
-      <main className="flex-1 min-w-0 p-4 pt-18 md:p-8">{children}</main>
+      <main className="flex-1 min-w-0 p-4 pt-18 md:p-8 lg:p-10 max-w-[1500px]">{children}</main>
       <Suspense><Toast /></Suspense>
     </div>
   );

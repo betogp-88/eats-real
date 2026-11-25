@@ -14,6 +14,10 @@ function productoDe(fd: FormData) {
     shopify_sku: String(fd.get("shopify_sku") ?? "").trim() || null,
     amazon_sku: String(fd.get("amazon_sku") ?? "").trim() || null,
     color: String(fd.get("color") ?? "").trim() || null,
+    categoria: String(fd.get("categoria") ?? "fruta"),
+    precio_web: Number(fd.get("precio_web") ?? "") || null,
+    precio_amazon: Number(fd.get("precio_amazon") ?? "") || null,
+    minimo: Number(fd.get("minimo") ?? 0) || 0,
     activo: fd.get("activo") === "on",
   };
 }

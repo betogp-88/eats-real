@@ -5,12 +5,14 @@
   --brand-light: #74ab9a;
   --brand-accent: #fe8237;
   --brand-accent-soft: #ffc09f;
-  --cream: #fff8ed;
+  --cream: #f6f3ec;
   --card: #ffffff;
-  --muted: #f2f2f2;
-  --ink: #111111;
-  --ink-soft: #5b625f;
-  --line: #e6e1d6;
+  --muted: #f1efe8;
+  --ink: #15201c;
+  --ink-soft: #66706b;
+  --line: #e6e2d8;
+  --shadow: 0 1px 2px rgba(21, 32, 28, 0.04), 0 8px 24px -12px rgba(21, 32, 28, 0.18);
+  --shadow-lg: 0 2px 4px rgba(21, 32, 28, 0.05), 0 24px 48px -16px rgba(21, 32, 28, 0.25);
 }
 
 @theme inline {
@@ -25,29 +27,50 @@
   --color-ink-soft: var(--ink-soft);
   --color-line: var(--line);
   --font-sans: var(--font-outfit), system-ui, sans-serif;
+  --shadow-card: var(--shadow);
+  --shadow-card-lg: var(--shadow-lg);
+  --radius-card: 1.25rem;
 }
 
 body {
-  background: var(--cream);
+  background: radial-gradient(1200px 600px at 100% -10%, color-mix(in oklab, var(--brand-light) 18%, transparent), transparent 60%),
+              radial-gradient(900px 500px at -10% 100%, color-mix(in oklab, var(--brand-accent) 10%, transparent), transparent 60%),
+              var(--cream);
+  background-attachment: fixed;
   color: var(--ink);
   font-family: var(--font-sans);
 }
 
 @layer base {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea {
-    @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink outline-none focus:border-brand-light focus:ring-2 focus:ring-brand-light/30 disabled:bg-muted disabled:text-ink-soft;
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]), select, textarea {
+    @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink outline-none transition
+           focus:border-brand-light focus:ring-4 focus:ring-brand-light/20 disabled:bg-muted disabled:text-ink-soft;
   }
-  input[type="color"] { @apply h-10 w-16 rounded-lg border border-line bg-white p-1; }
+  input[type="color"] { @apply h-10 w-16 rounded-xl border border-line bg-white p-1; }
   input[type="checkbox"], input[type="radio"] { @apply accent-brand w-4 h-4; }
-  label { @apply block text-xs font-medium text-ink-soft mb-1; }
+  input[type="file"] { @apply text-sm text-ink-soft file:mr-3 file:rounded-lg file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-ink hover:file:bg-line; }
+  label { @apply block text-xs font-medium text-ink-soft mb-1.5; }
   table { @apply w-full text-sm whitespace-nowrap md:whitespace-normal; }
-  thead th { @apply text-left text-xs uppercase tracking-wide text-ink-soft font-medium px-3 py-2 border-b border-line; }
-  tbody td { @apply px-3 py-2 border-b border-line/60 align-top; }
+  thead th { @apply text-left text-[11px] uppercase tracking-wider text-ink-soft font-semibold px-3.5 py-2.5 border-b border-line bg-muted/40 first:rounded-tl-xl last:rounded-tr-xl; }
+  tbody td { @apply px-3.5 py-2.5 border-b border-line/50 align-top; }
+  tbody tr { @apply transition-colors hover:bg-brand-light/5; }
   tbody tr:last-child td { @apply border-b-0; }
 }
+
+.card { background: var(--card); border-radius: var(--radius-card); box-shadow: var(--shadow); border: 1px solid color-mix(in oklab, var(--line) 70%, transparent); }
+.card-hover { transition: transform .18s ease, box-shadow .18s ease; }
+.card-hover:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.hero-gradient { background: linear-gradient(135deg, var(--brand) 0%, color-mix(in oklab, var(--brand) 70%, var(--brand-light)) 60%, var(--brand-light) 120%); }
+.sidebar-gradient { background: linear-gradient(180deg, var(--brand) 0%, color-mix(in oklab, var(--brand) 85%, black) 100%); }
+.text-gradient { background: linear-gradient(90deg, var(--brand), var(--brand-light)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ring-track { stroke: color-mix(in oklab, var(--line) 80%, transparent); }
+
+@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.fade-up { animation: fade-up .35s ease both; }
 
 @media print {
   body { background: white; }
   main { padding: 0 !important; }
   .print\:hidden { display: none !important; }
+  .card { box-shadow: none; border: 1px solid #ddd; }
 }

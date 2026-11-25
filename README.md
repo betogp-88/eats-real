@@ -13,7 +13,7 @@ Next.js (App Router) · TypeScript · Tailwind · Supabase (Postgres + Auth) · 
 ### 1. Base de datos (Supabase)
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_init.sql`, `supabase/seed.sql`, `supabase/migrations/0002_clientes_puntos_venta.sql`, `supabase/migrations/0003_tareas.sql`, `supabase/migrations/0004_membresias.sql`, `supabase/migrations/0006_zona_puntos_venta.sql`, `supabase/migrations/0007_rutas_visitas.sql` y `supabase/migrations/0008_consejo_legal.sql`.
+2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_init.sql`, `supabase/seed.sql`, `supabase/migrations/0002_clientes_puntos_venta.sql`, `supabase/migrations/0003_tareas.sql`, `supabase/migrations/0004_membresias.sql`, `supabase/migrations/0006_zona_puntos_venta.sql`, `supabase/migrations/0007_rutas_visitas.sql`, `supabase/migrations/0008_consejo_legal.sql` y `supabase/migrations/0009_dashboard.sql`.
 3. En **Authentication → Users**, crea los usuarios de los socios (correo y contraseña). No hay registro público.
 4. En **Settings → API** copia la URL del proyecto y la clave `anon`.
 
@@ -41,7 +41,13 @@ Para que cada push despliegue solo aunque el commit no sea de un miembro del equ
 6. **Resultados**: estado de resultados mensual y margen por producto y canal.
 7. **Tareas**: pendientes personales o asignados a otro socio, con prioridad y fecha límite.
 8. **Consejo**: metas del año (ventas medidas por el sistema y metas manuales), junta mensual con números automáticos del mes, minuta por área (ventas, canales, gastos, marketing, operaciones, RH), compromisos con responsable y fecha, e imprimible.
-9. **Legal**: actas constitutivas y de asamblea, fiscal, bancario, contratos con tiendas y retailers, permisos; datos de la empresa y cuentas bancarias. Avisa contratos por vencer.
+9. **Dashboard**: la pantalla del miércoles. Ventas del mes contra la escalera de metas, ritmo y proyección, márgenes contra meta, canales contra meta, productos (costo real, precios por canal, margen, inventario con alerta), marketing contra presupuesto (costo por cliente nuevo, ROAS, recompra), web, puntos de venta, tareas de la junta y la nota semanal.
+10. **Integraciones**: conector de Claude (MCP) con tokens por usuario, y sincronización diaria con Shopify.
+11. **Legal**: actas constitutivas y de asamblea, fiscal, bancario, contratos con tiendas y retailers, permisos; datos de la empresa y cuentas bancarias. Avisa contratos por vencer.
+
+## Conector de Claude y Shopify
+
+Variables de servidor en Vercel (sin `NEXT_PUBLIC_`): `SUPABASE_SERVICE_ROLE_KEY` (obligatoria para el conector y la sincronización), `CRON_SECRET` (cron de Vercel), `SHOPIFY_SHOP` y `SHOPIFY_ADMIN_TOKEN` (opcionales). En la app, **Configuración → Integraciones** crea tokens del conector y muestra cómo agregarlo en Claude; la URL del conector es `https://<tu-app>/api/mcp/<token>`. Herramientas disponibles: `get_resumen`, `get_metas`, `get_productos`, `get_puntos_venta`, `get_tareas`, `get_notas`, `get_pedidos`, `set_meta`, `registrar_ventas`, `registrar_costo`, `registrar_gasto`, `registrar_marketing`, `registrar_web`, `upsert_punto_venta`, `crear_tarea`, `actualizar_tarea`, `agregar_nota`.
 
 ## Varias empresas (Maix, etc.)
 

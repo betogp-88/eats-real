@@ -1,0 +1,108 @@
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sugerirDespacho, asignacionesDe } from "@/lib/fifo";
+
+const API = "2025-01";
+
+async function gql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+  const shop = (process.env.SHOPIFY_SHOP ?? "").trim(), token = (process.env.SHOPIFY_ADMIN_TOKEN ?? "").trim();
+  if (!shop || !token) throw new Error("Faltan SHOPIFY_SHOP y SHOPIFY_ADMIN_TOKEN.");
+  const res = await fetch(`https://${shop}/admin/api/${API}/graphql.json`, { method: "POST", headers: { "content-type": "application/json", "X-Shopify-Access-Token": token }, body: JSON.stringify({ query, variables }) });
+  if (!res.ok) throw new Error(`Shopify respondió ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const json = await res.json();
+  if (json.errors?.length) throw new Error(`Shopify: ${json.errors.map((e: { message: string }) => e.message).join("; ")}`);
+  return json.data as T;
+}
+
+type Orden = {
+  id: string; name: string; createdAt: string; displayFinancialStatus: string; displayFulfillmentStatus: string; cancelledAt: string | null;
+  customer: { email: string | null; displayName: string | null; phone: string | null } | null;
+  currentSubtotalPriceSet: { shopMoney: { amount: string } };
+  currentTotalDiscountsSet: { shopMoney: { amount: string } };
+  totalShippingPriceSet: { shopMoney: { amount: string } };
+  lineItems: { nodes: { sku: string | null; title: string; quantity: number; originalUnitPriceSet: { shopMoney: { amount: string } }; variant: { sku: string | null } | null }[] };
+};
+
+/** Sincroniza pedidos y métricas de Shopify hacia la base de la empresa. */
+export async function sincronizarShopify(dias = 7) {
+  const sb = createAdminClient();
+  const publico = createAdminClient("public");
+  void publico;
+  const errores: string[] = [];
+  const desde = new Date(Date.now() - dias * 86400000).toISOString();
+
+  // Productos por SKU
+  const { data: productos } = await sb.from("productos").select("id, sku, shopify_sku, precio_web, precio_lista");
+  const porSku = new Map<string, { id: string }>();
+  for (const p of productos ?? []) { if (p.shopify_sku) porSku.set(p.shopify_sku.trim().toLowerCase(), p); porSku.set(p.sku.trim().toLowerCase(), p); }
+
+  // Pedidos
+  let cursor: string | null = null, nuevos = 0, existentes = 0, despachados = 0;
+  const porDia = new Map<string, { pedidos: number; ventas: number }>();
+  do {
+    const data: { orders: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: Orden[] } } = await gql(`
+      query($q: String!, $after: String) { orders(first: 50, query: $q, after: $after, sortKey: CREATED_AT) {
+        pageInfo { hasNextPage endCursor }
+        nodes { id name createdAt displayFinancialStatus displayFulfillmentStatus cancelledAt
+          customer { email displayName phone }
+          currentSubtotalPriceSet { shopMoney { amount } } currentTotalDiscountsSet { shopMoney { amount } } totalShippingPriceSet { shopMoney { amount } }
+          lineItems(first: 50) { nodes { sku title quantity originalUnitPriceSet { shopMoney { amount } } variant { sku } } } } } }`,
+      { q: `created_at:>='${desde}'`, after: cursor });
+    for (const o of data.orders.nodes) {
+      const fecha = o.createdAt.slice(0, 10);
+      if (!o.cancelledAt) { const d = porDia.get(fecha) ?? { pedidos: 0, ventas: 0 }; d.pedidos++; d.ventas += Number(o.currentSubtotalPriceSet.shopMoney.amount) - Number(o.currentTotalDiscountsSet.shopMoney.amount); porDia.set(fecha, d); }
+      const { data: ya } = await sb.from("pedidos").select("id, estado").eq("canal", "shopify").eq("ref_externa", o.name).maybeSingle();
+      if (ya) { existentes++; if (o.cancelledAt && ya.estado !== "cancelado") await sb.rpc("cancelar_pedido", { p_pedido: ya.id }); continue; }
+      if (o.cancelledAt) continue;
+      // Cliente
+      let cliente_id: string | null = null;
+      const email = o.customer?.email?.toLowerCase() ?? null;
+      if (email) {
+        const { data: c } = await sb.from("clientes").select("id").ilike("email", email).maybeSingle();
+        if (c) cliente_id = c.id;
+        else { const { data: n } = await sb.from("clientes").insert({ nombre: o.customer?.displayName || email, email, telefono: o.customer?.phone ?? null, canal_origen: "shopify" }).select("id").single(); cliente_id = n?.id ?? null; }
+      }
+      const lineas: { producto_id: string; cantidad: number; precio_unitario: number }[] = [];
+      for (const li of o.lineItems.nodes) {
+        const sku = (li.variant?.sku ?? li.sku ?? "").trim().toLowerCase();
+        const p = sku ? porSku.get(sku) : undefined;
+        if (!p) { errores.push(`${o.name}: SKU «${li.sku ?? li.title}» no está en el catálogo`); continue; }
+        lineas.push({ producto_id: p.id, cantidad: li.quantity, precio_unitario: Number(li.originalUnitPriceSet.shopMoney.amount) });
+      }
+      if (!lineas.length) continue;
+      const { data: ped, error } = await sb.from("pedidos").insert({
+        canal: "shopify", ref_externa: o.name, fecha, cliente_id, cliente_nombre: o.customer?.displayName ?? null, cliente_email: email,
+        descuento: Number(o.currentTotalDiscountsSet.shopMoney.amount), envio_cobrado: Number(o.totalShippingPriceSet.shopMoney.amount),
+        pago_estado: o.displayFinancialStatus === "PAID" ? "pagado" : "pendiente", pago_metodo: "plataforma", notas: "Sincronizado de Shopify",
+      }).select("id").single();
+      if (error) { errores.push(`${o.name}: ${error.message}`); continue; }
+      await sb.from("pedido_lineas").insert(lineas.map((l) => ({ ...l, pedido_id: ped.id })));
+      nuevos++;
+      if (o.displayFulfillmentStatus === "FULFILLED") {
+        const { data: pl } = await sb.from("pedido_lineas").select("id, producto_id, cantidad").eq("pedido_id", ped.id);
+        const asig = asignacionesDe(await sugerirDespacho(sb, pl ?? [], null));
+        if (asig) { const { error: e } = await sb.rpc("despachar_pedido", { p_pedido: ped.id, p_asignaciones: asig }); if (!e) despachados++; else errores.push(`${o.name}: ${e.message}`); }
+        else errores.push(`${o.name}: enviado en Shopify pero sin inventario para despachar`);
+      }
+    }
+    cursor = data.orders.pageInfo.hasNextPage ? data.orders.pageInfo.endCursor : null;
+  } while (cursor);
+
+  // Carritos abandonados por día
+  const carritos = new Map<string, number>();
+  try {
+    const data: { abandonedCheckouts: { nodes: { createdAt: string }[] } } = await gql(`query($q: String!) { abandonedCheckouts(first: 250, query: $q) { nodes { createdAt } } }`, { q: `created_at:>='${desde}'` });
+    for (const c of data.abandonedCheckouts.nodes) { const f = c.createdAt.slice(0, 10); carritos.set(f, (carritos.get(f) ?? 0) + 1); }
+  } catch (e) { errores.push(`Carritos abandonados: ${e instanceof Error ? e.message : "error"}`); }
+
+  // web_diario (sin pisar visitas/conversión capturadas a mano)
+  const fechas = new Set([...porDia.keys(), ...carritos.keys()]);
+  for (const f of fechas) {
+    const d = porDia.get(f);
+    const { data: ex } = await sb.from("web_diario").select("visitas, conversion").eq("fecha", f).maybeSingle();
+    await sb.from("web_diario").upsert({ fecha: f, pedidos: d?.pedidos ?? 0, ventas: d?.ventas ?? 0, carritos_abandonados: carritos.get(f) ?? 0, visitas: ex?.visitas ?? null, conversion: ex?.conversion ?? null, fuente: "shopify", actualizado_en: new Date().toISOString() }, { onConflict: "fecha" });
+  }
+
+  const resumen = `${nuevos} pedidos nuevos (${despachados} despachados), ${existentes} ya existían, ${fechas.size} días de métricas`;
+  await sb.from("sync_log").insert({ fuente: "shopify", resultado: resumen, detalle: { errores: errores.slice(0, 50) } });
+  return { nuevos, existentes, despachados, errores, resumen };
+}
