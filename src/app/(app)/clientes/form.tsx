@@ -1,16 +1,19 @@
 "use client";
 
-import { ActionForm } from "@/components/ui/client";
+import { ActionForm, type Result } from "@/components/ui/client";
+import type { ReactNode } from "react";
 import { Field } from "@/components/ui";
 import { crearCliente, actualizarCliente } from "./actions";
 import { CANALES } from "@/lib/utils";
 
 export type Cliente = { id: string; nombre: string; telefono: string | null; email: string | null; direccion: string | null; canal_origen: string | null; notas: string | null };
 
-export function ClienteForm({ cliente }: { cliente?: Cliente }) {
-  const action = cliente ? actualizarCliente.bind(null, cliente.id) : crearCliente;
+export function ClienteForm({ cliente, alGuardar, extra }: { cliente?: Cliente; alGuardar?: () => void; extra?: ReactNode }) {
+  const action = cliente
+    ? async (p: Result, fd: FormData) => { const r = await actualizarCliente(cliente.id, p, fd); if (r?.ok) alGuardar?.(); return r; }
+    : crearCliente;
   return (
-    <ActionForm action={action} submit={cliente ? "Guardar cambios" : "Crear cliente"}>
+    <ActionForm action={action} submit={cliente ? "Guardar cambios" : "Crear cliente"} extra={extra}>
       <div className="grid sm:grid-cols-2 gap-4">
         <Field label="Nombre"><input name="nombre" required defaultValue={cliente?.nombre} autoFocus={!cliente} /></Field>
         <Field label="Celular" hint="10 dígitos para el enlace de WhatsApp"><input name="telefono" type="tel" inputMode="tel" defaultValue={cliente?.telefono ?? ""} placeholder="55 1234 5678" /></Field>

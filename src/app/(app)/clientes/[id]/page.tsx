@@ -5,6 +5,7 @@ import { PageHeader, Card, Badge, Stat, Empty, WhatsApp, LinkButton } from "@/co
 import { ConfirmButton } from "@/components/ui/client";
 import { money, fecha, diasTexto, semaforo, CANALES, ESTADOS_PEDIDO } from "@/lib/utils";
 import { ClienteForm } from "../form";
+import { DatosCliente } from "../datos";
 import { eliminarCliente } from "../actions";
 
 export default async function ClientePage({ params }: PageProps<"/clientes/[id]">) {
@@ -59,7 +60,7 @@ export default async function ClientePage({ params }: PageProps<"/clientes/[id]"
           )}
         </Card>
         <Card title="Datos de contacto" actions={<ConfirmButton action={async () => { "use server"; return eliminarCliente(id); }} confirmText="¿Eliminar este cliente?">Eliminar</ConfirmButton>}>
-          <ClienteForm cliente={cliente} />
+          <DatosCliente cliente={cliente} />
         </Card>
       </div>
     </>
