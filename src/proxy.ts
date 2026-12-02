@@ -9,7 +9,14 @@ function fallo(msg: string) {
   });
 }
 
+// Rutas de descubrimiento OAuth que consultan clientes MCP (claude.ai). La app no ofrece OAuth:
+// el conector se autentica con el token en su URL, así que respondemos 404 en lugar de mandar al login.
+const RUTAS_OAUTH = /^\/(\.well-known\/|register$|authorize$|token$|oauth\/)/;
+
 export async function proxy(request: NextRequest) {
+  if (RUTAS_OAUTH.test(request.nextUrl.pathname)) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  }
   const { url, key } = supabaseEnv();
   if (!url || !key) {
     return fallo("faltan NEXT_PUBLIC_SUPABASE_URL y/o NEXT_PUBLIC_SUPABASE_ANON_KEY en Vercel (Settings → Environment Variables). Después de agregarlas hay que redesplegar.");
