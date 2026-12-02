@@ -2,8 +2,8 @@
 
 import { useActionState, useState } from "react";
 import { Button, Field, Alert } from "@/components/ui";
-import { crearToken, sincronizarAhora } from "./actions";
-import { ActionForm } from "@/components/ui/client";
+import { crearToken, sincronizarAhora, publicarInventario } from "./actions";
+import { ActionForm, ConfirmButton } from "@/components/ui/client";
 
 export function TokenForm({ origen }: { origen: string }) {
   const [state, action, pending] = useActionState(crearToken, undefined);
@@ -37,5 +37,14 @@ export function SincronizarForm() {
         </select>
       </Field>
     </ActionForm>
+  );
+}
+
+/** Publica en Shopify el disponible de la app. */
+export function PublicarInventarioForm() {
+  return (
+    <ConfirmButton action={async () => publicarInventario()} confirmText="¿Publicar en Shopify el inventario disponible de la app? Solo se actualizan productos con lotes registrados." variant="secondary" pendingText="Publicando…" showOk>
+      Publicar inventario en Shopify
+    </ConfirmButton>
   );
 }

@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { Button, Alert } from "@/components/ui";
 import { despachar } from "../actions";
 import { money, fecha } from "@/lib/utils";
 import type { LineaDespacho } from "@/lib/fifo";
 
-export function DespachoForm({ pedidoId, lineas }: { pedidoId: string; lineas: LineaDespacho[] }) {
+export function DespachoForm({ pedidoId, lineas, envio }: { pedidoId: string; lineas: LineaDespacho[]; envio?: ReactNode }) {
   const [state, action, pending] = useActionState(despachar.bind(null, pedidoId), undefined);
   const [asig, setAsig] = useState<Record<string, Record<string, number>>>(() => Object.fromEntries(lineas.map((l) => [l.id, { ...l.sugerido }])));
   const set = (linea: string, lote: string, v: number) => setAsig((a) => ({ ...a, [linea]: { ...a[linea], [lote]: Math.max(0, v) } }));
@@ -43,6 +43,7 @@ export function DespachoForm({ pedidoId, lineas }: { pedidoId: string; lineas: L
           </div>
         );
       })}
+      {envio}
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-ink-soft">Costo de venta: <strong className="text-ink">{money(costoTotal)}</strong></p>
         <Button type="submit" variant="accent" disabled={!completo || pending}>{pending ? "Despachando…" : "Confirmar despacho"}</Button>

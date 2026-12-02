@@ -4,7 +4,7 @@ import { PageHeader, Card, Badge, Empty, Panel } from "@/components/ui";
 import { ConfirmButton } from "@/components/ui/client";
 import { fecha, nombreDe } from "@/lib/utils";
 import { empresa } from "@/lib/empresa";
-import { TokenForm, SincronizarForm } from "./forms";
+import { TokenForm, SincronizarForm, PublicarInventarioForm } from "./forms";
 import { revocarToken } from "./actions";
 
 export const maxDuration = 60;
@@ -52,10 +52,14 @@ export default async function IntegracionesPage() {
               <>
                 <p className="text-sm text-ink-soft mb-3">Trae pedidos nuevos (con cliente y productos por SKU), los despacha del inventario cuando ya están enviados, y actualiza pedidos y carritos abandonados por día en el dashboard. Corre solo cada madrugada.</p>
                 <SincronizarForm />
+                <div className="mt-4 pt-4 border-t border-line">
+                  <p className="text-sm text-ink-soft mb-2">El inventario disponible de la app (almacén menos pedidos sin despachar) se publica en Shopify en cada sincronización. Los paquetes muestran cuántos se pueden armar. Productos sin lotes registrados no se tocan.</p>
+                  <PublicarInventarioForm />
+                </div>
               </>
             ) : (
               <ol className="list-decimal pl-5 text-sm text-ink-soft space-y-1.5">
-                <li>En <strong>dev.shopify.com → Apps → Crear una app</strong>: nombre «Eats Real Admin», desmarca «Incrustar app», alcances <code>read_orders,read_customers,read_products,read_checkouts</code>. Crea la app y publica la versión.</li>
+                <li>En <strong>dev.shopify.com → Apps → Crear una app</strong>: nombre «Eats Real Admin», desmarca «Incrustar app», alcances <code>read_orders,read_customers,read_products,read_checkouts,write_inventory,read_locations,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders</code>. Crea la app y publica la versión.</li>
                 <li>Instálala en la tienda (pestaña <strong>Tiendas</strong> de la app) y copia el <strong>Client ID</strong> y el <strong>Client secret</strong> de su configuración.</li>
                 <li>En Vercel, variables del proyecto: <code>SHOPIFY_SHOP</code> = <code>tutienda.myshopify.com</code>, <code>SHOPIFY_CLIENT_ID</code> y <code>SHOPIFY_CLIENT_SECRET</code> (secreto). Redeploy.</li>
                 <li>Tiendas con el esquema anterior (Configuración → Apps → Desarrollar apps) pueden usar en su lugar <code>SHOPIFY_ADMIN_TOKEN</code> = token <code>shpat_…</code>.</li>

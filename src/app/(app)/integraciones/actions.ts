@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { generarToken, hashToken } from "@/lib/tokens";
-import { sincronizarShopify } from "@/lib/shopify";
+import { sincronizarShopify, publicarInventarioShopify } from "@/lib/shopify";
 import type { Result } from "@/components/ui/client";
 
 export async function crearToken(_p: Result, fd: FormData): Promise<Result & { token?: string }> {
@@ -35,4 +35,13 @@ export async function sincronizarAhora(_p: Result, fd: FormData): Promise<Result
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Error al sincronizar" };
   }
+}
+
+export async function publicarInventario(): Promise<Result> {
+  const r = await publicarInventarioShopify();
+  const resumen = `${r.actualizados} productos actualizados en Shopify, ${r.sinCambio} sin cambio`;
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  await createAdminClient().from("sync_log").insert({ fuente: "shopify", resultado: `Inventario: ${resumen}`, detalle: { errores: r.avisos.slice(0, 50) } });
+  revalidatePath("/integraciones");
+  return r.avisos.length && !r.actualizados && !r.sinCambio ? { error: r.avisos.join(" · ") } : { ok: `${resumen}${r.avisos.length ? `. ${r.avisos.length} aviso(s) en la bitácora` : ""}.` };
 }

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { parseAmazonReport } from "@/lib/amazon";
 import { sugerirDespacho, asignacionesDe, type Asignacion } from "@/lib/fifo";
 import type { Result } from "@/components/ui/client";
+import { enviarGuiaShopify, shopifyConfigurado } from "@/lib/shopify";
 
 function revalidar(id?: string) {
   ["/pedidos", "/inventario", "/resultados", "/", "/clientes", "/puntos-venta"].forEach((p) => revalidatePath(p));
@@ -117,8 +118,38 @@ export async function despachar(id: string, _p: Result, fd: FormData): Promise<R
   if (!asignaciones.length) return { error: "Asigna al menos un lote." };
   const { error } = await supabase.rpc("despachar_pedido", { p_pedido: id, p_asignaciones: asignaciones });
   if (error) return { error: error.message };
+  const aviso = await registrarEnvio(supabase, id, fd);
   revalidar(id);
-  return { ok: "Pedido despachado." };
+  return aviso ? { error: `Pedido despachado, pero ${aviso}` } : { ok: "Pedido despachado." + (fd.get("a_shopify") === "on" ? " Marcado como enviado en Shopify." : "") };
+}
+
+/** Guarda paquetería y guía; si el pedido es de Shopify y se pidió, lo marca como enviado allá. Devuelve un aviso o null. */
+async function registrarEnvio(supabase: Awaited<ReturnType<typeof createClient>>, id: string, fd: FormData): Promise<string | null> {
+  const envio = {
+    paqueteria: String(fd.get("paqueteria") ?? "").trim() || null,
+    guia: String(fd.get("guia") ?? "").trim() || null,
+    guia_url: String(fd.get("guia_url") ?? "").trim() || null,
+  };
+  if (envio.paqueteria || envio.guia || envio.guia_url) {
+    const { error } = await supabase.from("pedidos").update(envio).eq("id", id);
+    if (error) return `no se guardó la guía (${error.message}). Corre la migración 0011_envios.sql.`;
+  }
+  if (fd.get("a_shopify") !== "on") return null;
+  const { data: p } = await supabase.from("pedidos").select("canal, ref_externa").eq("id", id).maybeSingle();
+  if (p?.canal !== "shopify" || !p.ref_externa) return null;
+  if (!shopifyConfigurado()) return "Shopify no está configurado en Integraciones.";
+  const err = await enviarGuiaShopify(p.ref_externa, { paqueteria: envio.paqueteria, guia: envio.guia, url: envio.guia_url, notificar: fd.get("notificar") === "on" });
+  if (err) return `Shopify no se actualizó: ${err}`;
+  await supabase.from("pedidos").update({ enviado_shopify_en: new Date().toISOString() }).eq("id", id);
+  return null;
+}
+
+/** Para pedidos ya despachados: agrega la guía y/o marca el envío en Shopify. */
+export async function guardarEnvio(id: string, _p: Result, fd: FormData): Promise<Result> {
+  const supabase = await createClient();
+  const aviso = await registrarEnvio(supabase, id, fd);
+  revalidar(id);
+  return aviso ? { error: aviso } : { ok: fd.get("a_shopify") === "on" ? "Guía guardada y pedido marcado como enviado en Shopify." : "Guía guardada." };
 }
 
 export async function marcarPago(id: string, estado: "pagado" | "pendiente", metodo?: string): Promise<Result> {

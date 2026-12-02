@@ -5,7 +5,9 @@ import { PageHeader, Card, Badge, Stat, Field, MoneyInput } from "@/components/u
 import { ActionForm, ConfirmButton } from "@/components/ui/client";
 import { money, fecha, pct, CANALES, ESTADOS_PEDIDO } from "@/lib/utils";
 import { sugerirDespacho } from "@/lib/fifo";
-import { actualizarCargos, cancelarPedido, eliminarPedido, marcarPago } from "../actions";
+import { actualizarCargos, cancelarPedido, eliminarPedido, marcarPago, guardarEnvio } from "../actions";
+import { CamposEnvio } from "./envio";
+import { shopifyConfigurado } from "@/lib/shopify";
 import { DespachoForm } from "./despacho";
 
 export default async function PedidoPage({ params }: PageProps<"/pedidos/[id]">) {
@@ -26,6 +28,7 @@ export default async function PedidoPage({ params }: PageProps<"/pedidos/[id]">)
   const costo = lineas.reduce((s, l) => s + l.despachos.reduce((t, d) => t + d.cantidad * Number(d.costo_unitario), 0), 0);
   const margen = total - costo - Number(pedido.comision_plataforma) - Number(pedido.costo_envio);
   const lineasDespacho = pedido.estado === "pendiente" ? await sugerirDespacho(supabase, lineas, pedido.ubicacion_id) : [];
+  const esShopify = pedido.canal === "shopify" && !!pedido.ref_externa && shopifyConfigurado();
   const quien = pv ? <Link href={`/puntos-venta/${pv.id}`} className="text-brand hover:underline">{pv.nombre}</Link> : cliente ? <Link href={`/clientes/${cliente.id}`} className="text-brand hover:underline">{cliente.nombre}</Link> : pedido.cliente_nombre;
 
   return (
@@ -73,10 +76,19 @@ export default async function PedidoPage({ params }: PageProps<"/pedidos/[id]">)
             </ActionForm>
           </Card>
         </div>
+        {pedido.estado === "despachado" && (
+          <Card title="Envío">
+            {pedido.enviado_shopify_en && <p className="text-sm text-brand mb-3">Marcado como enviado en Shopify el {fecha(pedido.enviado_shopify_en)}.</p>}
+            {pedido.guia && <p className="text-sm mb-3">Guía: <strong>{pedido.paqueteria ? `${pedido.paqueteria} · ` : ""}{pedido.guia_url ? <a href={pedido.guia_url} target="_blank" rel="noreferrer" className="text-brand hover:underline">{pedido.guia}</a> : pedido.guia}</strong></p>}
+            <ActionForm action={guardarEnvio.bind(null, id)} submit={esShopify && !pedido.enviado_shopify_en ? "Guardar y enviar a Shopify" : "Guardar guía"} variant="secondary">
+              <CamposEnvio esShopify={esShopify && !pedido.enviado_shopify_en} paqueteria={pedido.paqueteria} guia={pedido.guia} guiaUrl={pedido.guia_url} />
+            </ActionForm>
+          </Card>
+        )}
         {pedido.estado === "pendiente" && (
           <Card title="Despachar: asignar lotes">
             <p className="text-sm text-ink-soft mb-4">Se sugiere el lote más próximo a caducar. Cambia las cantidades si quieres usar otro lote.</p>
-            <DespachoForm pedidoId={id} lineas={lineasDespacho} />
+            <DespachoForm pedidoId={id} lineas={lineasDespacho} envio={<CamposEnvio esShopify={esShopify} paqueteria={pedido.paqueteria} guia={pedido.guia} guiaUrl={pedido.guia_url} />} />
           </Card>
         )}
       </div>

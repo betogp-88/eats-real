@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sugerirDespacho, asignacionesDe } from "@/lib/fifo";
+import { disponibilidadAlmacen } from "@/lib/inventario";
 
 const API = "2026-10";
 
@@ -28,6 +29,14 @@ async function tokenAcceso(shop: string): Promise<string> {
 }
 
 async function gql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+  try { return await gqlUnaVez<T>(query, variables); } catch (e) {
+    // Tras cambiar permisos de la app, el token en memoria puede ser viejo: se pide otro y se reintenta.
+    if (cacheToken && e instanceof Error && /access denied|403|scope/i.test(e.message)) { cacheToken = null; return gqlUnaVez<T>(query, variables); }
+    throw e;
+  }
+}
+
+async function gqlUnaVez<T>(query: string, variables: Record<string, unknown>): Promise<T> {
   const shop = tienda(), token = await tokenAcceso(shop);
   const res = await fetch(`https://${shop}/admin/api/${API}/graphql.json`, { method: "POST", headers: { "content-type": "application/json", "X-Shopify-Access-Token": token }, body: JSON.stringify({ query, variables }) });
   if (!res.ok) throw new Error(`Shopify respondió ${res.status}: ${(await res.text()).slice(0, 200)}`);
@@ -56,10 +65,10 @@ export async function sincronizarShopify(dias = 7) {
   }
 }
 
-type Paquete = { nombre: string; componentes: { producto_id: string; cantidad: number }[] };
+export type Paquete = { nombre: string; componentes: { producto_id: string; cantidad: number }[] };
 
 /** Paquetes por SKU de Shopify. Sin composición fija, se reparten parejo entre las frutas activas. */
-async function cargarPaquetes(sb: ReturnType<typeof createAdminClient>) {
+export async function cargarPaquetes(sb: ReturnType<typeof createAdminClient>) {
   const mapa = new Map<string, Paquete>();
   const { data: paqs, error } = await sb.from("paquetes").select("nombre, shopify_sku, piezas, activo, paquete_componentes(producto_id, cantidad)").eq("activo", true);
   if (error) return mapa; // migración 0010 aún no aplicada
@@ -202,8 +211,100 @@ async function sincronizar(dias: number) {
     await sb.from("web_diario").upsert({ fecha: f, pedidos: d?.pedidos ?? 0, ventas: d?.ventas ?? 0, carritos_abandonados: carritos.get(f) ?? 0, visitas: ex?.visitas ?? null, conversion: ex?.conversion ?? null, fuente: "shopify", actualizado_en: new Date().toISOString() }, { onConflict: "fecha" });
   }
 
-  const resumen = `${nuevos} pedidos nuevos (${despachados} despachados), ${existentes} ya existían, ${fechas.size} días de métricas`
+  const inv = await publicarInventarioShopify();
+  errores.push(...inv.avisos);
+  const resumen = `${nuevos} pedidos nuevos (${despachados} despachados), ${existentes} ya existían, ${fechas.size} días de métricas, ${inv.actualizados} inventarios actualizados en Shopify`
     + (errores.length ? `. ${errores.length} aviso(s): ${errores.slice(0, 3).join(" · ")}` : "");
   await sb.from("sync_log").insert({ fuente: "shopify", resultado: resumen, detalle: { errores: errores.slice(0, 50) } });
   return { nuevos, existentes, despachados, errores, resumen };
+}
+
+export function shopifyConfigurado() {
+  return !!process.env.SHOPIFY_SHOP && (!!process.env.SHOPIFY_ADMIN_TOKEN || (!!process.env.SHOPIFY_CLIENT_ID && !!process.env.SHOPIFY_CLIENT_SECRET));
+}
+
+const PERMISOS = "Revisa que la app de Shopify tenga los permisos write_merchant_managed_fulfillment_orders, write_inventory y read_locations, publicada e instalada de nuevo.";
+
+/** Marca el pedido como enviado en Shopify con la guía. Devuelve el error o null. */
+export async function enviarGuiaShopify(pedidoShopify: string, envio: { paqueteria: string | null; guia: string | null; url: string | null; notificar: boolean }): Promise<string | null> {
+  try {
+    const nombre = pedidoShopify.startsWith("#") ? pedidoShopify : `#${pedidoShopify}`;
+    type R = { orders: { nodes: { id: string; displayFulfillmentStatus: string; fulfillmentOrders: { nodes: { id: string; status: string }[] } }[] } };
+    const data = await gql<R>(`query($q: String!) { orders(first: 1, query: $q) { nodes { id displayFulfillmentStatus fulfillmentOrders(first: 10) { nodes { id status } } } } }`, { q: `name:${nombre}` });
+    const orden = data.orders.nodes[0];
+    if (!orden) return `No encontré el pedido ${nombre} en Shopify.`;
+    const abiertas = orden.fulfillmentOrders.nodes.filter((f) => ["OPEN", "IN_PROGRESS", "SCHEDULED"].includes(f.status));
+    if (!abiertas.length) return orden.displayFulfillmentStatus === "FULFILLED" ? null : `El pedido ${nombre} no tiene envíos pendientes en Shopify.`;
+    const trackingInfo = envio.guia ? { number: envio.guia, ...(envio.paqueteria ? { company: envio.paqueteria } : {}), ...(envio.url ? { url: envio.url } : {}) } : undefined;
+    type M = { fulfillmentCreate: { fulfillment: { id: string } | null; userErrors: { message: string }[] } };
+    const r = await gql<M>(`mutation($f: FulfillmentInput!) { fulfillmentCreate(fulfillment: $f) { fulfillment { id } userErrors { field message } } }`, {
+      f: { lineItemsByFulfillmentOrder: abiertas.map((f) => ({ fulfillmentOrderId: f.id })), notifyCustomer: envio.notificar, ...(trackingInfo ? { trackingInfo } : {}) },
+    });
+    if (r.fulfillmentCreate.userErrors.length) return r.fulfillmentCreate.userErrors.map((e) => e.message).join("; ");
+    return null;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Error con Shopify";
+    return /access denied|scope/i.test(msg) ? `Shopify negó el permiso para marcar envíos. ${PERMISOS}` : msg;
+  }
+}
+
+/**
+ * Publica en Shopify el inventario disponible de la app (almacén menos comprometido).
+ * Solo toca productos con historial de inventario en la app, para no dejar en cero lo que aún no se registra.
+ * Los paquetes publican cuántos se pueden armar con lo disponible de sus frutas.
+ */
+export async function publicarInventarioShopify(): Promise<{ actualizados: number; sinCambio: number; avisos: string[] }> {
+  const sb = createAdminClient();
+  const avisos: string[] = [];
+  const [{ data: productos }, disp, paquetes] = await Promise.all([
+    sb.from("productos").select("id, nombre, sku, shopify_sku"),
+    disponibilidadAlmacen(sb),
+    cargarPaquetes(sb),
+  ]);
+  // SKU de Shopify → cantidad objetivo
+  const objetivo = new Map<string, { nombre: string; cantidad: number }>();
+  for (const p of productos ?? []) {
+    const d = disp.get(p.id);
+    if (!d?.conHistorial) continue;
+    objetivo.set((p.shopify_sku || p.sku).trim().toLowerCase(), { nombre: p.nombre, cantidad: Math.max(0, d.disponible) });
+  }
+  for (const [sku, q] of paquetes) {
+    if (!q.componentes.length || !q.componentes.every((c) => disp.get(c.producto_id)?.conHistorial)) continue;
+    const armables = Math.min(...q.componentes.map((c) => Math.floor(Math.max(0, disp.get(c.producto_id)!.disponible) / c.cantidad)));
+    objetivo.set(sku, { nombre: q.nombre, cantidad: armables });
+  }
+  if (!objetivo.size) return { actualizados: 0, sinCambio: 0, avisos: ["Inventario: ningún producto tiene lotes registrados en la app; no se modificó Shopify."] };
+
+  type V = { productVariants: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: { sku: string | null; inventoryItem: { id: string; tracked: boolean; inventoryLevels: { nodes: { location: { id: string }; quantities: { name: string; quantity: number }[] }[] } } }[] } };
+  const cambios: { inventoryItemId: string; locationId: string; quantity: number; changeFromQuantity: number }[] = [];
+  let sinCambio = 0, cursor: string | null = null;
+  try {
+    do {
+      const data: V = await gql<V>(`query($after: String) { productVariants(first: 100, after: $after) { pageInfo { hasNextPage endCursor }
+        nodes { sku inventoryItem { id tracked inventoryLevels(first: 5) { nodes { location { id } quantities(names: ["available"]) { name quantity } } } } } } }`, { after: cursor });
+      for (const v of data.productVariants.nodes) {
+        const meta = v.sku ? objetivo.get(v.sku.trim().toLowerCase()) : undefined;
+        if (!meta) continue;
+        if (!v.inventoryItem.tracked) { avisos.push(`Inventario: «${meta.nombre}» no tiene activado el seguimiento de inventario en Shopify.`); continue; }
+        const nivel = v.inventoryItem.inventoryLevels.nodes[0];
+        if (!nivel) { avisos.push(`Inventario: «${meta.nombre}» no tiene ubicación en Shopify.`); continue; }
+        const actual = nivel.quantities.find((q) => q.name === "available")?.quantity ?? 0;
+        if (actual === meta.cantidad) { sinCambio++; continue; }
+        cambios.push({ inventoryItemId: v.inventoryItem.id, locationId: nivel.location.id, quantity: meta.cantidad, changeFromQuantity: actual });
+      }
+      cursor = data.productVariants.pageInfo.hasNextPage ? data.productVariants.pageInfo.endCursor : null;
+    } while (cursor);
+    if (cambios.length) {
+      type M = { inventorySetQuantities: { userErrors: { message: string }[] } };
+      const r = await gql<M>(`mutation($input: InventorySetQuantitiesInput!, $key: String!) { inventorySetQuantities(input: $input) @idempotent(key: $key) { userErrors { code field message } } }`, {
+        input: { name: "available", reason: "correction", referenceDocumentUri: "eats-real://inventario", quantities: cambios }, key: crypto.randomUUID(),
+      });
+      if (r.inventorySetQuantities.userErrors.length) { avisos.push(`Inventario: ${r.inventorySetQuantities.userErrors.map((e) => e.message).join("; ")}`); return { actualizados: 0, sinCambio, avisos }; }
+    }
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "error";
+    avisos.push(/access denied|scope/i.test(msg) ? `Inventario: Shopify negó el permiso. ${PERMISOS}` : `Inventario: ${msg}`);
+    return { actualizados: 0, sinCambio, avisos };
+  }
+  return { actualizados: cambios.length, sinCambio, avisos };
 }

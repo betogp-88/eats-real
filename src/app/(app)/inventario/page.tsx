@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PageHeader, Card, Empty, Badge, Panel, Stat } from "@/components/ui";
 import { num, fecha } from "@/lib/utils";
 import { TrasladoForm, AjusteForm } from "./forms";
+import { disponibilidadAlmacen } from "@/lib/inventario";
 
 function diasHasta(fecha: string | null) {
   return fecha ? Math.round((new Date(fecha).getTime() - Date.now()) / 86400000) : null;
@@ -13,17 +14,16 @@ export default async function InventarioPage({ searchParams }: PageProps<"/inven
   const sp = await searchParams;
   const trasladoA = typeof sp.traslado === "string" ? sp.traslado : undefined;
   const supabase = await createClient();
-  const [{ data: existencias }, { data: ubicaciones }, { data: productos }, { data: lotes }, { data: movimientos }, { data: pendientes }] = await Promise.all([
+  const [{ data: existencias }, { data: ubicaciones }, { data: productos }, { data: lotes }, { data: movimientos }, disp] = await Promise.all([
     supabase.from("existencias").select("producto_id, lote_id, ubicacion_id, cantidad"),
     supabase.from("ubicaciones").select("id, nombre, tipo").eq("activo", true).order("tipo").order("nombre").limit(1000),
     supabase.from("productos").select("id, nombre").eq("activo", true).order("nombre"),
     supabase.from("lotes").select("id, codigo, fecha_caducidad, productos(nombre)").neq("estado", "borrador").order("fecha_produccion"),
     supabase.from("movimientos_inv").select("id, fecha, tipo, cantidad, nota, productos(nombre), lotes(codigo), ubicaciones(nombre)").order("fecha", { ascending: false }).limit(40),
-    supabase.from("pedido_lineas").select("producto_id, cantidad, pedidos!inner(estado)").eq("pedidos.estado", "pendiente"),
+    disponibilidadAlmacen(supabase),
   ]);
-  // Comprometido: vendido en pedidos pendientes de despacho (sigue físicamente en almacén).
-  const comprometido = new Map<string, number>();
-  for (const l of pendientes ?? []) comprometido.set(l.producto_id, (comprometido.get(l.producto_id) ?? 0) + l.cantidad);
+  // Comprometido: vendido en pedidos pendientes que salen del almacén (sigue físicamente ahí).
+  const comprometido = new Map([...disp].map(([id, d]) => [id, d.comprometido]));
   const totalComprometido = [...comprometido.values()].reduce((s, v) => s + v, 0);
 
   const ubics = ubicaciones ?? [];
