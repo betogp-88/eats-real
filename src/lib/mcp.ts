@@ -84,8 +84,8 @@ export function crearHandlerMcp(ctx: Contexto) {
       let q = sb.from("puntos_venta").select("id, nombre, ciudad, modalidad, activo, fecha_alta, telefono, contacto, rutas(nombre), puntos_venta_resumen(pedidos, total_vendido, saldo_pendiente, ultimo_pedido, ultima_visita, inventario)").order("nombre").limit(500);
       if (solo_activos) q = q.eq("activo", true);
       if (buscar) q = q.or(`nombre.ilike.%${buscar}%,ciudad.ilike.%${buscar}%`);
-      const { data } = await q;
-      return ok(data);
+      const { data, error } = await q;
+      return error ? fail(error.message) : ok(data);
     });
 
     server.registerTool("get_tareas", {
