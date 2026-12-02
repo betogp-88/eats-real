@@ -109,3 +109,25 @@ export async function actualizarMaquilador(id: string, _p: Result, fd: FormData)
   revalidatePath("/maquiladores"); revalidatePath("/lotes");
   return { ok: "Guardado." };
 }
+
+/** Envío del maquilador con varios productos: crea un lote por producto con sus costos (todo o nada). */
+export async function crearRecepcion(_p: Result, fd: FormData): Promise<Result> {
+  const supabase = await createClient();
+  let lineas: unknown;
+  try { lineas = JSON.parse(String(fd.get("lineas") ?? "[]")); } catch { return { error: "No se pudieron leer los productos." }; }
+  if (!Array.isArray(lineas) || !lineas.length) return { error: "Agrega al menos un producto con bolsas." };
+  const ids = (lineas as { producto_id: string }[]).map((l) => l.producto_id);
+  if (new Set(ids).size !== ids.length) return { error: "Un producto aparece dos veces; junta sus bolsas en un solo renglón." };
+  const { data, error } = await supabase.rpc("crear_recepcion", { p: {
+    codigo: String(fd.get("codigo") ?? "").trim(),
+    maquilador_id: String(fd.get("maquilador_id") ?? ""),
+    fecha_produccion: String(fd.get("fecha_produccion") ?? ""),
+    fecha_caducidad: String(fd.get("fecha_caducidad") ?? ""),
+    notas: String(fd.get("notas") ?? ""),
+    recibir: fd.get("recibir") === "on",
+    lineas,
+  } });
+  if (error) return { error: error.message.includes("crear_recepcion") ? "Falta correr la migración 0012_recepciones.sql en Supabase." : error.message };
+  revalidar();
+  redirect(`/lotes/recepciones/${data}?ok=${encodeURIComponent(fd.get("recibir") === "on" ? "Envío guardado y en inventario" : "Envío guardado en borrador")}`);
+}
