@@ -13,13 +13,18 @@ export default async function InventarioPage({ searchParams }: PageProps<"/inven
   const sp = await searchParams;
   const trasladoA = typeof sp.traslado === "string" ? sp.traslado : undefined;
   const supabase = await createClient();
-  const [{ data: existencias }, { data: ubicaciones }, { data: productos }, { data: lotes }, { data: movimientos }] = await Promise.all([
+  const [{ data: existencias }, { data: ubicaciones }, { data: productos }, { data: lotes }, { data: movimientos }, { data: pendientes }] = await Promise.all([
     supabase.from("existencias").select("producto_id, lote_id, ubicacion_id, cantidad"),
     supabase.from("ubicaciones").select("id, nombre, tipo").eq("activo", true).order("tipo").order("nombre").limit(1000),
     supabase.from("productos").select("id, nombre").eq("activo", true).order("nombre"),
     supabase.from("lotes").select("id, codigo, fecha_caducidad, productos(nombre)").neq("estado", "borrador").order("fecha_produccion"),
     supabase.from("movimientos_inv").select("id, fecha, tipo, cantidad, nota, productos(nombre), lotes(codigo), ubicaciones(nombre)").order("fecha", { ascending: false }).limit(40),
+    supabase.from("pedido_lineas").select("producto_id, cantidad, pedidos!inner(estado)").eq("pedidos.estado", "pendiente"),
   ]);
+  // Comprometido: vendido en pedidos pendientes de despacho (sigue físicamente en almacén).
+  const comprometido = new Map<string, number>();
+  for (const l of pendientes ?? []) comprometido.set(l.producto_id, (comprometido.get(l.producto_id) ?? 0) + l.cantidad);
+  const totalComprometido = [...comprometido.values()].reduce((s, v) => s + v, 0);
 
   const ubics = ubicaciones ?? [];
   const almacen = ubics.find((u) => u.tipo === "almacen");
@@ -42,9 +47,9 @@ export default async function InventarioPage({ searchParams }: PageProps<"/inven
 
   return (
     <>
-      <PageHeader title="Inventario" subtitle="Existencias por producto y ubicación, calculadas a partir de los movimientos. El detalle por tienda está en cada punto de venta." />
+      <PageHeader title="Inventario" subtitle="Existencias por producto y ubicación, calculadas a partir de los movimientos. Comprometido es lo vendido que aún no se despacha; sale del almacén al despachar el pedido." />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <Stat label="En almacén" value={num(totalAlmacen)} hint="bolsas" />
+        <Stat label="En almacén" value={num(totalAlmacen)} hint={totalComprometido ? `${num(totalComprometido)} comprometidas en pedidos` : "bolsas"} />
         <Stat label="En consignación" value={num(totalConsig)} hint="bolsas en tiendas" />
         <Stat label="Lotes con stock" value={String(lotesConStock.length)} />
         <Stat label="Por caducar" value={String(proximos)} hint="lotes a menos de 45 días" color={proximos ? "red" : "brand"} />
@@ -53,18 +58,21 @@ export default async function InventarioPage({ searchParams }: PageProps<"/inven
       <Card title="Existencias" className="mb-4" padded={false}>
         {!productos?.length ? <Empty>Sin productos.</Empty> : (
           <table>
-            <thead><tr><th>Producto</th>{propias.map((u) => <th key={u.id} className="text-right">{u.nombre}</th>)}{tiendas.length > 0 && <th className="text-right">En tiendas ({tiendas.length})</th>}<th className="text-right">Total</th></tr></thead>
+            <thead><tr><th>Producto</th>{propias.map((u) => <th key={u.id} className="text-right">{u.nombre}</th>)}{tiendas.length > 0 && <th className="text-right">En tiendas ({tiendas.length})</th>}<th className="text-right">Total</th><th className="text-right" title="Vendido en pedidos aún no despachados">Comprometido</th><th className="text-right" title="Almacén menos comprometido">Disponible</th></tr></thead>
             <tbody>
               {productos.map((p) => {
                 const fila = matriz.get(p.id) ?? new Map<string, number>();
                 const total = [...fila.values()].reduce((s, v) => s + v, 0);
                 const enAlm = almacen ? fila.get(almacen.id) ?? 0 : total;
+                const comp = comprometido.get(p.id) ?? 0, disp = enAlm - comp;
                 return (
                   <tr key={p.id}>
-                    <td className="font-medium">{p.nombre} {enAlm === 0 ? <Badge color="red">Sin stock</Badge> : enAlm < 50 ? <Badge color="orange">Bajo</Badge> : null}</td>
+                    <td className="font-medium">{p.nombre} {disp <= 0 ? <Badge color="red">{disp < 0 ? "Faltan" : "Sin stock"}</Badge> : disp < 50 ? <Badge color="orange">Bajo</Badge> : null}</td>
                     {propias.map((u) => <td key={u.id} className="text-right">{num(fila.get(u.id) ?? 0)}</td>)}
                     {tiendas.length > 0 && <td className="text-right">{num(enTiendas(fila))}</td>}
                     <td className="text-right font-semibold">{num(total)}</td>
+                    <td className="text-right text-ink-soft">{comp ? num(comp) : "—"}</td>
+                    <td className={`text-right font-semibold ${disp < 0 ? "text-red-600" : ""}`}>{num(disp)}</td>
                   </tr>
                 );
               })}

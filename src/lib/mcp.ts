@@ -60,17 +60,22 @@ export function crearHandlerMcp(ctx: Contexto) {
     });
 
     server.registerTool("get_productos", {
-      title: "Productos", description: "Catálogo con costo real (último lote), precios por canal, margen e inventario en almacén.",
+      title: "Productos", description: "Catálogo con costo real (último lote), precios por canal, inventario en almacén, comprometido en pedidos pendientes y disponible.",
       inputSchema: z.object({}),
     }, async () => {
-      const [{ data: productos }, { data: ex }, { data: lotes }] = await Promise.all([
+      const [{ data: productos }, { data: ex }, { data: lotes }, { data: pend }] = await Promise.all([
         sb.from("productos").select("id, sku, nombre, categoria, precio_lista, precio_web, precio_amazon, minimo, activo").order("nombre"),
         sb.from("existencias").select("producto_id, cantidad, ubicaciones(tipo)"),
         sb.from("lotes").select("producto_id, costo_unitario, fecha_produccion").neq("estado", "borrador").order("fecha_produccion", { ascending: false }),
+        sb.from("pedido_lineas").select("producto_id, cantidad, pedidos!inner(estado)").eq("pedidos.estado", "pendiente"),
       ]);
       const stock = new Map<string, number>(); for (const e of ex ?? []) if ((e.ubicaciones as unknown as { tipo: string } | null)?.tipo === "almacen") stock.set(e.producto_id, (stock.get(e.producto_id) ?? 0) + e.cantidad);
       const costo = new Map<string, number>(); for (const l of lotes ?? []) if (!costo.has(l.producto_id)) costo.set(l.producto_id, Number(l.costo_unitario));
-      return ok((productos ?? []).map((p) => ({ ...p, costo_real: costo.get(p.id) ?? null, inventario_almacen: stock.get(p.id) ?? 0, alerta_minimo: (stock.get(p.id) ?? 0) <= p.minimo })));
+      const comp = new Map<string, number>(); for (const l of pend ?? []) comp.set(l.producto_id, (comp.get(l.producto_id) ?? 0) + l.cantidad);
+      return ok((productos ?? []).map((p) => {
+        const alm = stock.get(p.id) ?? 0, c = comp.get(p.id) ?? 0;
+        return { ...p, costo_real: costo.get(p.id) ?? null, inventario_almacen: alm, comprometido: c, disponible: alm - c, alerta_minimo: alm - c <= p.minimo };
+      }));
     });
 
     server.registerTool("get_puntos_venta", {

@@ -26,11 +26,12 @@ export async function revocarToken(id: string): Promise<Result> {
   return { ok: "Token revocado." };
 }
 
-export async function sincronizarAhora(): Promise<Result> {
+export async function sincronizarAhora(_p: Result, fd: FormData): Promise<Result> {
+  const dias = [7, 15, 30].includes(Number(fd.get("dias"))) ? Number(fd.get("dias")) : 7;
   try {
-    const r = await sincronizarShopify();
+    const r = await sincronizarShopify(dias);
     revalidatePath("/integraciones"); revalidatePath("/pedidos"); revalidatePath("/resumen");
-    return { ok: `Shopify: ${r.resumen}` };
+    return { ok: `Shopify (${dias} días): ${r.resumen}` };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Error al sincronizar" };
   }

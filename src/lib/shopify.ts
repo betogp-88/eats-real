@@ -82,10 +82,19 @@ const CAMPOS_CLIENTE = "customer { email displayName phone }";
 
 async function sincronizar(dias: number) {
   const sb = createAdminClient();
+  // Despacha un pedido del almacén por FIFO; devuelve el error o null.
+  const despachar = async (pedidoId: string): Promise<string | null> => {
+    const { data: pl } = await sb.from("pedido_lineas").select("id, producto_id, cantidad").eq("pedido_id", pedidoId);
+    const asig = asignacionesDe(await sugerirDespacho(sb, pl ?? [], null));
+    if (!asig) return "enviado en Shopify pero sin inventario suficiente para despachar (queda comprometido)";
+    const { error } = await sb.rpc("despachar_pedido", { p_pedido: pedidoId, p_asignaciones: asig });
+    return error ? error.message : null;
+  };
   const publico = createAdminClient("public");
   void publico;
   const errores: string[] = [];
-  const desde = new Date(Date.now() - dias * 86400000).toISOString();
+  const hoy0 = new Date(); hoy0.setUTCHours(0, 0, 0, 0);
+  const desde = new Date(hoy0.getTime() - dias * 86400000).toISOString(); // desde el inicio del día, para no dejar días a medias
 
   // Productos por SKU
   const { data: productos } = await sb.from("productos").select("id, sku, shopify_sku, precio_web, precio_lista");
@@ -107,7 +116,7 @@ async function sincronizar(dias: number) {
           ${cliente ? CAMPOS_CLIENTE : ""}
           currentSubtotalPriceSet { shopMoney { amount } } currentTotalDiscountsSet { shopMoney { amount } } totalShippingPriceSet { shopMoney { amount } }
           lineItems(first: 50) { nodes { sku title quantity originalUnitPriceSet { shopMoney { amount } } variant { sku } } } } } }`,
-      { q: `created_at:>='${desde}'`, after });
+      { q: `updated_at:>='${desde}'`, after });
     if (!conCliente) return consulta(false);
     try { return await consulta(true); } catch (e) {
       if (!(e instanceof Error) || !/customer|protected|access denied/i.test(e.message)) throw e;
@@ -120,9 +129,17 @@ async function sincronizar(dias: number) {
     const data = await pedirPagina(cursor);
     for (const o of data.orders.nodes) {
       const fecha = o.createdAt.slice(0, 10);
-      if (!o.cancelledAt) { const d = porDia.get(fecha) ?? { pedidos: 0, ventas: 0 }; d.pedidos++; d.ventas += Number(o.currentSubtotalPriceSet.shopMoney.amount) - Number(o.currentTotalDiscountsSet.shopMoney.amount); porDia.set(fecha, d); }
+      if (!o.cancelledAt && o.createdAt >= desde) { const d = porDia.get(fecha) ?? { pedidos: 0, ventas: 0 }; d.pedidos++; d.ventas += Number(o.currentSubtotalPriceSet.shopMoney.amount) - Number(o.currentTotalDiscountsSet.shopMoney.amount); porDia.set(fecha, d); }
       const { data: ya } = await sb.from("pedidos").select("id, estado").eq("canal", "shopify").eq("ref_externa", o.name).maybeSingle();
-      if (ya) { existentes++; if (o.cancelledAt && ya.estado !== "cancelado") await sb.rpc("cancelar_pedido", { p_pedido: ya.id }); continue; }
+      if (ya) {
+        existentes++;
+        if (o.cancelledAt && ya.estado !== "cancelado") await sb.rpc("cancelar_pedido", { p_pedido: ya.id });
+        else if (!o.cancelledAt && ya.estado === "pendiente" && o.displayFulfillmentStatus === "FULFILLED") {
+          const e = await despachar(ya.id);
+          if (e) errores.push(`${o.name}: ${e}`); else despachados++;
+        }
+        continue;
+      }
       if (o.cancelledAt) continue;
       // Cliente
       let cliente_id: string | null = null;
@@ -163,10 +180,8 @@ async function sincronizar(dias: number) {
       await sb.from("pedido_lineas").insert(lineas.map((l) => ({ ...l, pedido_id: ped.id })));
       nuevos++;
       if (o.displayFulfillmentStatus === "FULFILLED") {
-        const { data: pl } = await sb.from("pedido_lineas").select("id, producto_id, cantidad").eq("pedido_id", ped.id);
-        const asig = asignacionesDe(await sugerirDespacho(sb, pl ?? [], null));
-        if (asig) { const { error: e } = await sb.rpc("despachar_pedido", { p_pedido: ped.id, p_asignaciones: asig }); if (!e) despachados++; else errores.push(`${o.name}: ${e.message}`); }
-        else errores.push(`${o.name}: enviado en Shopify pero sin inventario para despachar`);
+        const e = await despachar(ped.id);
+        if (e) errores.push(`${o.name}: ${e}`); else despachados++;
       }
     }
     cursor = data.orders.pageInfo.hasNextPage ? data.orders.pageInfo.endCursor : null;

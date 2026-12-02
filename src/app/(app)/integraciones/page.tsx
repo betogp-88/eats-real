@@ -4,8 +4,8 @@ import { PageHeader, Card, Badge, Empty, Panel } from "@/components/ui";
 import { ConfirmButton } from "@/components/ui/client";
 import { fecha, nombreDe } from "@/lib/utils";
 import { empresa } from "@/lib/empresa";
-import { TokenForm } from "./forms";
-import { revocarToken, sincronizarAhora } from "./actions";
+import { TokenForm, SincronizarForm } from "./forms";
+import { revocarToken } from "./actions";
 
 export const maxDuration = 60;
 
@@ -51,7 +51,7 @@ export default async function IntegracionesPage() {
             {shopifyListo ? (
               <>
                 <p className="text-sm text-ink-soft mb-3">Trae pedidos nuevos (con cliente y productos por SKU), los despacha del inventario cuando ya están enviados, y actualiza pedidos y carritos abandonados por día en el dashboard. Corre solo cada madrugada.</p>
-                <ConfirmButton action={async () => { "use server"; return sincronizarAhora(); }} confirmText="¿Sincronizar Shopify ahora? Trae los pedidos de los últimos 7 días." variant="accent" pendingText="Sincronizando… (puede tardar un minuto)" showOk>Sincronizar ahora</ConfirmButton>
+                <SincronizarForm />
               </>
             ) : (
               <ol className="list-decimal pl-5 text-sm text-ink-soft space-y-1.5">

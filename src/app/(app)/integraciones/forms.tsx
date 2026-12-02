@@ -2,7 +2,8 @@
 
 import { useActionState, useState } from "react";
 import { Button, Field, Alert } from "@/components/ui";
-import { crearToken } from "./actions";
+import { crearToken, sincronizarAhora } from "./actions";
+import { ActionForm } from "@/components/ui/client";
 
 export function TokenForm({ origen }: { origen: string }) {
   const [state, action, pending] = useActionState(crearToken, undefined);
@@ -21,5 +22,20 @@ export function TokenForm({ origen }: { origen: string }) {
       )}
       <Button type="submit" disabled={pending}>{pending ? "Creando…" : "Crear token"}</Button>
     </form>
+  );
+}
+
+/** Sincronización manual de Shopify con periodo a elegir. */
+export function SincronizarForm() {
+  return (
+    <ActionForm action={sincronizarAhora} submit="Sincronizar ahora" variant="accent" pendingLabel="Sincronizando… (puede tardar un minuto)" confirmText="¿Sincronizar Shopify ahora?">
+      <Field label="Periodo">
+        <select name="dias" defaultValue="7" className="max-w-48">
+          <option value="7">Últimos 7 días</option>
+          <option value="15">Últimos 15 días</option>
+          <option value="30">Último mes (30 días)</option>
+        </select>
+      </Field>
+    </ActionForm>
   );
 }
