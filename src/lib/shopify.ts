@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sugerirDespacho, asignacionesDe } from "@/lib/fifo";
 import { disponibilidadAlmacen } from "@/lib/inventario";
+import { escrituraShopifyActiva, AVISO_PRUEBAS } from "@/lib/ajustes";
 
 const API = "2026-10";
 
@@ -227,6 +228,7 @@ const PERMISOS = "Revisa que la app de Shopify tenga los permisos write_merchant
 
 /** Marca el pedido como enviado en Shopify con la guía. Devuelve el error o null. */
 export async function enviarGuiaShopify(pedidoShopify: string, envio: { paqueteria: string | null; guia: string | null; url: string | null; notificar: boolean }): Promise<string | null> {
+  if (!(await escrituraShopifyActiva())) return AVISO_PRUEBAS;
   try {
     const nombre = pedidoShopify.startsWith("#") ? pedidoShopify : `#${pedidoShopify}`;
     type R = { orders: { nodes: { id: string; displayFulfillmentStatus: string; fulfillmentOrders: { nodes: { id: string; status: string }[] } }[] } };
@@ -254,6 +256,7 @@ export async function enviarGuiaShopify(pedidoShopify: string, envio: { paqueter
  * Los paquetes publican cuántos se pueden armar con lo disponible de sus frutas.
  */
 export async function publicarInventarioShopify(): Promise<{ actualizados: number; sinCambio: number; avisos: string[] }> {
+  if (!(await escrituraShopifyActiva())) return { actualizados: 0, sinCambio: 0, avisos: [AVISO_PRUEBAS] };
   const sb = createAdminClient();
   const avisos: string[] = [];
   const [{ data: productos }, disp, paquetes] = await Promise.all([

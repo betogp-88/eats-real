@@ -4,8 +4,9 @@ import { PageHeader, Card, Badge, Empty, Panel } from "@/components/ui";
 import { ConfirmButton } from "@/components/ui/client";
 import { fecha, nombreDe } from "@/lib/utils";
 import { empresa } from "@/lib/empresa";
-import { TokenForm, SincronizarForm, PublicarInventarioForm } from "./forms";
-import { revocarToken } from "./actions";
+import { TokenForm, SincronizarForm, PublicarInventarioForm, ReiniciarForm } from "./forms";
+import { escrituraShopifyActiva } from "@/lib/ajustes";
+import { revocarToken, cambiarEscrituraShopify } from "./actions";
 
 export const maxDuration = 60;
 
@@ -21,6 +22,7 @@ export default async function IntegracionesPage() {
   const nombre = new Map((miembros ?? []).map((m) => [m.user_id, nombreDe(m.perfiles as unknown as { nombre: string | null; email: string } | null)]));
   const shopifyListo = !!process.env.SHOPIFY_SHOP && (!!process.env.SHOPIFY_ADMIN_TOKEN || (!!process.env.SHOPIFY_CLIENT_ID && !!process.env.SHOPIFY_CLIENT_SECRET));
   const servicioListo = !!process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const escritura = servicioListo && (await escrituraShopifyActiva());
 
   return (
     <>
@@ -59,7 +61,7 @@ export default async function IntegracionesPage() {
               </>
             ) : (
               <ol className="list-decimal pl-5 text-sm text-ink-soft space-y-1.5">
-                <li>En <strong>dev.shopify.com → Apps → Crear una app</strong>: nombre «Eats Real Admin», desmarca «Incrustar app», alcances <code>read_orders,read_customers,read_products,read_checkouts,write_inventory,read_locations,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders</code>. Crea la app y publica la versión.</li>
+                <li>En <strong>dev.shopify.com → Apps → Crear una app</strong>: nombre «Eats Real Admin», desmarca «Incrustar app», alcances <code className="break-all">read_orders,read_customers,read_products,read_checkouts,write_inventory,read_locations,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders</code>. Crea la app y publica la versión.</li>
                 <li>Instálala en la tienda (pestaña <strong>Tiendas</strong> de la app) y copia el <strong>Client ID</strong> y el <strong>Client secret</strong> de su configuración.</li>
                 <li>En Vercel, variables del proyecto: <code>SHOPIFY_SHOP</code> = <code>tutienda.myshopify.com</code>, <code>SHOPIFY_CLIENT_ID</code> y <code>SHOPIFY_CLIENT_SECRET</code> (secreto). Redeploy.</li>
                 <li>Tiendas con el esquema anterior (Configuración → Apps → Desarrollar apps) pueden usar en su lugar <code>SHOPIFY_ADMIN_TOKEN</code> = token <code>shpat_…</code>.</li>
@@ -69,6 +71,23 @@ export default async function IntegracionesPage() {
           </Card>
         </div>
       </div>
+      <Card title="Modo pruebas" className="mb-5" actions={<Badge color={escritura ? "green" : "orange"}>{escritura ? "Escribe en Shopify" : "Solo lee de Shopify"}</Badge>}>
+        <div className="grid lg:grid-cols-2 gap-6">
+          <div>
+            <p className="font-semibold text-sm mb-1">1. Cambios hacia Shopify</p>
+            <p className="text-sm text-ink-soft mb-3">{escritura
+              ? "La app publica el inventario disponible y marca los pedidos como enviados con su guía. Apágalo mientras haces pruebas."
+              : "La app sigue trayendo pedidos de Shopify, pero no publica inventario ni marca envíos. Úsalo para probar sin afectar la tienda."}</p>
+            {escritura
+              ? <ConfirmButton action={async () => { "use server"; return cambiarEscrituraShopify(false); }} confirmText="¿Apagar el envío de cambios a Shopify?" variant="secondary" showOk>Apagar (modo pruebas)</ConfirmButton>
+              : <ConfirmButton action={async () => { "use server"; return cambiarEscrituraShopify(true); }} confirmText="¿Activar? La app publicará el inventario disponible en Shopify en la siguiente sincronización. Hazlo cuando los lotes reales estén cargados." variant="accent" showOk>Activar envío a Shopify</ConfirmButton>}
+          </div>
+          <div>
+            <p className="font-semibold text-sm mb-1">2. Borrar datos de prueba</p>
+            <ReiniciarForm />
+          </div>
+        </div>
+      </Card>
       <Card title="Bitácora de sincronizaciones" padded={false}>
         {!logs?.length ? <Empty>Sin sincronizaciones todavía.</Empty> : (
           <table><thead><tr><th>Fecha</th><th>Fuente</th><th>Resultado</th></tr></thead>

@@ -45,3 +45,25 @@ export async function publicarInventario(): Promise<Result> {
   revalidatePath("/integraciones");
   return r.avisos.length && !r.actualizados && !r.sinCambio ? { error: r.avisos.join(" · ") } : { ok: `${resumen}${r.avisos.length ? `. ${r.avisos.length} aviso(s) en la bitácora` : ""}.` };
 }
+
+export async function cambiarEscrituraShopify(activa: boolean): Promise<Result> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("ajustes").upsert({ clave: "shopify_escritura", valor: activa, actualizado_en: new Date().toISOString() });
+  if (error) return { error: error.message.includes("ajustes") ? "Falta correr la migración 0013_pruebas.sql en Supabase." : error.message };
+  revalidatePath("/integraciones");
+  return { ok: activa ? "Listo: la app ya envía inventario y guías a Shopify." : "Modo pruebas: la app ya no escribe en Shopify." };
+}
+
+const GRUPOS = ["clientes", "puntos_venta", "maquiladores", "direccion"];
+
+/** Borra los datos de prueba. Siempre la operación; los grupos marcados además. Pide escribir BORRAR. */
+export async function reiniciarDatos(_p: Result, fd: FormData): Promise<Result> {
+  if (String(fd.get("confirmacion") ?? "").trim().toUpperCase() !== "BORRAR") return { error: "Escribe BORRAR para confirmar." };
+  const grupos = GRUPOS.filter((g) => fd.get(g) === "on");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("reiniciar_datos", { p_grupos: grupos });
+  if (error) return { error: error.message.includes("reiniciar_datos") ? "Falta correr la migración 0013_pruebas.sql en Supabase." : error.message };
+  revalidatePath("/", "layout");
+  const conteo = Object.entries((data ?? {}) as Record<string, number>).filter(([, n]) => n > 0).map(([t, n]) => `${n} ${t.replace(/_/g, " ")}`).join(", ");
+  return { ok: `Datos borrados${conteo ? `: ${conteo}` : ""}. Ya puedes sincronizar Shopify (30 días) para traer los pedidos reales.` };
+}

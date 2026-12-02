@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Button, Field, Alert } from "@/components/ui";
-import { crearToken, sincronizarAhora, publicarInventario } from "./actions";
+import { crearToken, sincronizarAhora, publicarInventario, reiniciarDatos } from "./actions";
 import { ActionForm, ConfirmButton } from "@/components/ui/client";
 
 export function TokenForm({ origen }: { origen: string }) {
@@ -46,5 +46,30 @@ export function PublicarInventarioForm() {
     <ConfirmButton action={async () => publicarInventario()} confirmText="¿Publicar en Shopify el inventario disponible de la app? Solo se actualizan productos con lotes registrados." variant="secondary" pendingText="Publicando…" showOk>
       Publicar inventario en Shopify
     </ConfirmButton>
+  );
+}
+
+const OPCIONALES = [
+  { name: "clientes", label: "Clientes", hint: "Se vuelven a crear al sincronizar Shopify" },
+  { name: "puntos_venta", label: "Puntos de venta y rutas" },
+  { name: "maquiladores", label: "Maquiladores" },
+  { name: "direccion", label: "Tareas, notas y juntas" },
+];
+
+/** Borra la operación (y lo que se marque) para empezar de cero. Pide escribir BORRAR. */
+export function ReiniciarForm() {
+  return (
+    <ActionForm action={reiniciarDatos} submit="Borrar datos" variant="danger" pendingLabel="Borrando…" confirmText="Se borrarán los datos marcados y no se pueden recuperar. ¿Continuar?">
+      <p className="text-sm text-ink-soft mb-3">Siempre se borran pedidos, lotes, inventario, visitas, cobros, gastos y marketing. Se conservan productos, paquetes, almacenes, metas, presupuestos, legal y usuarios.</p>
+      <div className="grid sm:grid-cols-2 gap-2 mb-3">
+        {OPCIONALES.map((o) => (
+          <label key={o.name} className="flex items-start gap-2 text-sm text-ink mb-0 font-normal">
+            <input type="checkbox" name={o.name} defaultChecked className="mt-0.5" />
+            <span>{o.label}{o.hint && <span className="block text-xs text-ink-soft">{o.hint}</span>}</span>
+          </label>
+        ))}
+      </div>
+      <Field label="Escribe BORRAR para confirmar"><input name="confirmacion" autoComplete="off" placeholder="BORRAR" className="max-w-48" /></Field>
+    </ActionForm>
   );
 }

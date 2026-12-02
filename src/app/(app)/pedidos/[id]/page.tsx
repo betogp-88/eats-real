@@ -8,6 +8,7 @@ import { sugerirDespacho } from "@/lib/fifo";
 import { actualizarCargos, cancelarPedido, eliminarPedido, marcarPago, guardarEnvio } from "../actions";
 import { CamposEnvio } from "./envio";
 import { shopifyConfigurado } from "@/lib/shopify";
+import { escrituraShopifyActiva } from "@/lib/ajustes";
 import { DespachoForm } from "./despacho";
 
 export default async function PedidoPage({ params }: PageProps<"/pedidos/[id]">) {
@@ -28,7 +29,7 @@ export default async function PedidoPage({ params }: PageProps<"/pedidos/[id]">)
   const costo = lineas.reduce((s, l) => s + l.despachos.reduce((t, d) => t + d.cantidad * Number(d.costo_unitario), 0), 0);
   const margen = total - costo - Number(pedido.comision_plataforma) - Number(pedido.costo_envio);
   const lineasDespacho = pedido.estado === "pendiente" ? await sugerirDespacho(supabase, lineas, pedido.ubicacion_id) : [];
-  const esShopify = pedido.canal === "shopify" && !!pedido.ref_externa && shopifyConfigurado();
+  const esShopify = pedido.canal === "shopify" && !!pedido.ref_externa && shopifyConfigurado() && (await escrituraShopifyActiva());
   const quien = pv ? <Link href={`/puntos-venta/${pv.id}`} className="text-brand hover:underline">{pv.nombre}</Link> : cliente ? <Link href={`/clientes/${cliente.id}`} className="text-brand hover:underline">{cliente.nombre}</Link> : pedido.cliente_nombre;
 
   return (
