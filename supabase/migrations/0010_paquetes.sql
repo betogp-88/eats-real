@@ -48,23 +48,23 @@ insert into public.paquetes (nombre, shopify_sku, piezas, precio) values
   ('Paquete de 50 snacks', 'PAQ50', 50, 2050)
 on conflict (shopify_sku) do nothing;
 
--- Resto del catálogo de Shopify (no publicado en la web). Entran inactivos y sin precio:
--- se activan y completan en Productos cuando se vendan. El SKU de Shopify es el mismo que el interno.
+-- Resto del catálogo de Shopify (no listado en la web). Entran inactivos con el precio de la tienda:
+-- se activan en Productos cuando se vendan. El SKU de Shopify es el mismo que el interno, salvo Piña con chile (PiC12).
 insert into public.productos (sku, nombre, presentacion, precio_lista, shopify_sku, categoria, activo) values
-  ('ER-MANGO-G',         'Mango empaque grande',             'Empaque grande', 0, 'ER-MANGO-G',         'fruta', false),
-  ('ER-PINA-G',          'Piña tamaño grande',               'Empaque grande', 0, 'ER-PINA-G',          'fruta', false),
-  ('ER-FRESA-G',         'Fresa empaque grande',             'Empaque grande', 0, 'ER-FRESA-G',         'fruta', false),
-  ('ER-PLATANO-G',       'Plátano tamaño grande',            'Empaque grande', 0, 'ER-PLATANO-G',       'fruta', false),
-  ('ER-MANZANA-G',       'Manzana tamaño grande',            'Empaque grande', 0, 'ER-MANZANA-G',       'fruta', false),
-  ('ER-MANGO-CH-G',      'Mango con chile tamaño grande',    'Empaque grande', 0, 'ER-MANGO-CH-G',      'fruta', false),
-  ('ER-PINA-CH',         'Piña con chile',                   'Bolsa',          0, 'ER-PINA-CH',         'fruta', false),
-  ('ER-MANZANA-CH',      'Manzana con chile',                'Bolsa',          0, 'ER-MANZANA-CH',      'fruta', false),
-  ('ER-MANGO-CH',        'Mango con chile',                  'Bolsa',          0, 'ER-MANGO-CH',        'fruta', false),
-  ('ER-BAR-PINA-ZAN-CH', 'Barrita Piña Zanahoria Chilito',   'Barrita',        0, 'ER-BAR-PINA-ZAN-CH', 'otro',  false),
-  ('ER-BAR-FRE-BET-CH',  'Barrita Fresa Betabel Chilito',    'Barrita',        0, 'ER-BAR-FRE-BET-CH',  'otro',  false),
-  ('ER-BAR-MANGO-ZAN',   'Barrita Mango Zanahoria',          'Barrita',        0, 'ER-BAR-MANGO-ZAN',   'otro',  false),
-  ('ER-BAR-FRE-ESP',     'Barrita Fresa Espinaca',           'Barrita',        0, 'ER-BAR-FRE-ESP',     'otro',  false),
-  ('ER-BAR-FRE-BET',     'Barrita Fresa Betabel',            'Barrita',        0, 'ER-BAR-FRE-BET',     'otro',  false)
+  ('ER-MANGO-G',         'Mango empaque grande',             'Empaque grande', 170, 'ER-MANGO-G',         'fruta', false),
+  ('ER-PINA-G',          'Piña tamaño grande',               'Empaque grande', 170, 'ER-PINA-G',          'fruta', false),
+  ('ER-FRESA-G',         'Fresa empaque grande',             'Empaque grande', 170, 'ER-FRESA-G',         'fruta', false),
+  ('ER-PLATANO-G',       'Plátano tamaño grande',            'Empaque grande', 170, 'ER-PLATANO-G',       'fruta', false),
+  ('ER-MANZANA-G',       'Manzana tamaño grande',            'Empaque grande', 170, 'ER-MANZANA-G',       'fruta', false),
+  ('ER-MANGO-CH-G',      'Mango con chile tamaño grande',    'Empaque grande', 170, 'ER-MANGO-CH-G',      'fruta', false),
+  ('ER-PINA-CH',         'Piña con chile',                   'Bolsa',          49, 'PiC12',         'fruta', false),
+  ('ER-MANZANA-CH',      'Manzana con chile',                'Bolsa',          49, 'ER-MANZANA-CH',      'fruta', false),
+  ('ER-MANGO-CH',        'Mango con chile',                  'Bolsa',          49, 'ER-MANGO-CH',        'fruta', false),
+  ('ER-BAR-PINA-ZAN-CH', 'Barrita Piña Zanahoria Chilito',   'Barrita',        179, 'ER-BAR-PINA-ZAN-CH', 'otro',  false),
+  ('ER-BAR-FRE-BET-CH',  'Barrita Fresa Betabel Chilito',    'Barrita',        179, 'ER-BAR-FRE-BET-CH',  'otro',  false),
+  ('ER-BAR-MANGO-ZAN',   'Barrita Mango Zanahoria',          'Barrita',        179, 'ER-BAR-MANGO-ZAN',   'otro',  false),
+  ('ER-BAR-FRE-ESP',     'Barrita Fresa Espinaca',           'Barrita',        179, 'ER-BAR-FRE-ESP',     'otro',  false),
+  ('ER-BAR-FRE-BET',     'Barrita Fresa Betabel',            'Barrita',        179, 'ER-BAR-FRE-BET',     'otro',  false)
 on conflict (sku) do nothing;
 
 -- Composición inicial de los paquetes: surtido parejo de las 5 frutas clásicas (editable en Productos)
