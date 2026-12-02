@@ -27,14 +27,16 @@ export function ActionForm({ action, children, submit = "Guardar", variant = "pr
 }
 
 /** Botón que ejecuta una acción con confirmación (para borrar, cancelar, etc.). */
-export function ConfirmButton({ action, confirmText, children, variant = "danger", className }: {
+export function ConfirmButton({ action, confirmText, children, variant = "danger", className, pendingText, showOk = false }: {
   action: (prev: Result, fd: FormData) => Promise<Result>; confirmText: string; children: ReactNode; variant?: "primary" | "secondary" | "accent" | "danger" | "ghost"; className?: string;
+  pendingText?: string; showOk?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   return (
     <form action={formAction} onSubmit={(e) => { if (!confirm(confirmText)) e.preventDefault(); }} className="inline">
-      <Button type="submit" variant={variant} disabled={pending} className={cn("text-xs px-2.5 py-1.5", className)}>{children}</Button>
-      {state?.error && <span className="ml-2 text-xs text-red-600">{state.error}</span>}
+      <Button type="submit" variant={variant} disabled={pending} className={cn("text-xs px-2.5 py-1.5", className)}>{pending && pendingText ? pendingText : children}</Button>
+      {!pending && state?.error && <span className="ml-2 text-xs text-red-600">{state.error}</span>}
+      {!pending && showOk && state?.ok && <span className="ml-2 text-xs text-emerald-700">{state.ok}</span>}
     </form>
   );
 }

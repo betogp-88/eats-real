@@ -1,7 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sugerirDespacho, asignacionesDe } from "@/lib/fifo";
 
-const API = "2025-01";
+const API = "2026-10";
 
 function tienda() {
   const shop = (process.env.SHOPIFY_SHOP ?? "").trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
@@ -38,15 +38,27 @@ async function gql<T>(query: string, variables: Record<string, unknown> = {}): P
 
 type Orden = {
   id: string; name: string; createdAt: string; displayFinancialStatus: string; displayFulfillmentStatus: string; cancelledAt: string | null;
-  customer: { email: string | null; displayName: string | null; phone: string | null } | null;
+  customer?: { email: string | null; displayName: string | null; phone: string | null } | null;
   currentSubtotalPriceSet: { shopMoney: { amount: string } };
   currentTotalDiscountsSet: { shopMoney: { amount: string } };
   totalShippingPriceSet: { shopMoney: { amount: string } };
   lineItems: { nodes: { sku: string | null; title: string; quantity: number; originalUnitPriceSet: { shopMoney: { amount: string } }; variant: { sku: string | null } | null }[] };
 };
 
-/** Sincroniza pedidos y métricas de Shopify hacia la base de la empresa. */
+/** Sincroniza pedidos y métricas de Shopify hacia la base de la empresa. Si falla, lo deja en la bitácora. */
 export async function sincronizarShopify(dias = 7) {
+  try {
+    return await sincronizar(dias);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Error al sincronizar";
+    try { await createAdminClient().from("sync_log").insert({ fuente: "shopify", resultado: "Falló la sincronización", detalle: { errores: [msg] } }); } catch { /* sin bitácora */ }
+    throw e;
+  }
+}
+
+const CAMPOS_CLIENTE = "customer { email displayName phone }";
+
+async function sincronizar(dias: number) {
   const sb = createAdminClient();
   const publico = createAdminClient("public");
   void publico;
@@ -61,15 +73,28 @@ export async function sincronizarShopify(dias = 7) {
   // Pedidos
   let cursor: string | null = null, nuevos = 0, existentes = 0, despachados = 0;
   const porDia = new Map<string, { pedidos: number; ventas: number }>();
-  do {
-    const data: { orders: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: Orden[] } } = await gql(`
+  // Apps nuevas sin aprobación de «datos protegidos de clientes» no pueden leer al cliente: se sigue sin él.
+  let conCliente = true;
+  type Pagina = { orders: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: Orden[] } };
+  const pedirPagina = async (after: string | null): Promise<Pagina> => {
+    const consulta = (cliente: boolean) => gql<Pagina>(`
       query($q: String!, $after: String) { orders(first: 50, query: $q, after: $after, sortKey: CREATED_AT) {
         pageInfo { hasNextPage endCursor }
         nodes { id name createdAt displayFinancialStatus displayFulfillmentStatus cancelledAt
-          customer { email displayName phone }
+          ${cliente ? CAMPOS_CLIENTE : ""}
           currentSubtotalPriceSet { shopMoney { amount } } currentTotalDiscountsSet { shopMoney { amount } } totalShippingPriceSet { shopMoney { amount } }
           lineItems(first: 50) { nodes { sku title quantity originalUnitPriceSet { shopMoney { amount } } variant { sku } } } } } }`,
-      { q: `created_at:>='${desde}'`, after: cursor });
+      { q: `created_at:>='${desde}'`, after });
+    if (!conCliente) return consulta(false);
+    try { return await consulta(true); } catch (e) {
+      if (!(e instanceof Error) || !/customer|protected|access denied/i.test(e.message)) throw e;
+      conCliente = false;
+      errores.push("Shopify no autorizó leer datos de clientes: los pedidos entran sin cliente. Actívalo en dev.shopify.com → app → Datos protegidos de clientes.");
+      return consulta(false);
+    }
+  };
+  do {
+    const data = await pedirPagina(cursor);
     for (const o of data.orders.nodes) {
       const fecha = o.createdAt.slice(0, 10);
       if (!o.cancelledAt) { const d = porDia.get(fecha) ?? { pedidos: 0, ventas: 0 }; d.pedidos++; d.ventas += Number(o.currentSubtotalPriceSet.shopMoney.amount) - Number(o.currentTotalDiscountsSet.shopMoney.amount); porDia.set(fecha, d); }

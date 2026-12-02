@@ -7,6 +7,8 @@ import { empresa } from "@/lib/empresa";
 import { TokenForm } from "./forms";
 import { revocarToken, sincronizarAhora } from "./actions";
 
+export const maxDuration = 60;
+
 export default async function IntegracionesPage() {
   const supabase = await createClient();
   const h = await headers();
@@ -49,7 +51,7 @@ export default async function IntegracionesPage() {
             {shopifyListo ? (
               <>
                 <p className="text-sm text-ink-soft mb-3">Trae pedidos nuevos (con cliente y productos por SKU), los despacha del inventario cuando ya están enviados, y actualiza pedidos y carritos abandonados por día en el dashboard. Corre solo cada madrugada.</p>
-                <ConfirmButton action={async () => { "use server"; return sincronizarAhora(); }} confirmText="¿Sincronizar Shopify ahora?" variant="accent">Sincronizar ahora</ConfirmButton>
+                <ConfirmButton action={async () => { "use server"; return sincronizarAhora(); }} confirmText="¿Sincronizar Shopify ahora? Trae los pedidos de los últimos 7 días." variant="accent" pendingText="Sincronizando… (puede tardar un minuto)" showOk>Sincronizar ahora</ConfirmButton>
               </>
             ) : (
               <ol className="list-decimal pl-5 text-sm text-ink-soft space-y-1.5">
