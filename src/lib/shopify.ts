@@ -113,7 +113,7 @@ async function sincronizar(dias: number) {
       for (const li of o.lineItems.nodes) {
         const sku = (li.variant?.sku ?? li.sku ?? "").trim().toLowerCase();
         const p = sku ? porSku.get(sku) : undefined;
-        if (!p) { errores.push(`${o.name}: SKU «${li.sku ?? li.title}» no está en el catálogo`); continue; }
+        if (!p) { errores.push(`${o.name}: «${li.title}» (SKU «${li.variant?.sku ?? li.sku ?? "sin SKU"}») no coincide con ningún producto; ponle ese SKU en «SKU en Shopify» del catálogo`); continue; }
         lineas.push({ producto_id: p.id, cantidad: li.quantity, precio_unitario: Number(li.originalUnitPriceSet.shopMoney.amount) });
       }
       if (!lineas.length) continue;
@@ -150,7 +150,8 @@ async function sincronizar(dias: number) {
     await sb.from("web_diario").upsert({ fecha: f, pedidos: d?.pedidos ?? 0, ventas: d?.ventas ?? 0, carritos_abandonados: carritos.get(f) ?? 0, visitas: ex?.visitas ?? null, conversion: ex?.conversion ?? null, fuente: "shopify", actualizado_en: new Date().toISOString() }, { onConflict: "fecha" });
   }
 
-  const resumen = `${nuevos} pedidos nuevos (${despachados} despachados), ${existentes} ya existían, ${fechas.size} días de métricas`;
+  const resumen = `${nuevos} pedidos nuevos (${despachados} despachados), ${existentes} ya existían, ${fechas.size} días de métricas`
+    + (errores.length ? `. ${errores.length} aviso(s): ${errores.slice(0, 3).join(" · ")}` : "");
   await sb.from("sync_log").insert({ fuente: "shopify", resultado: resumen, detalle: { errores: errores.slice(0, 50) } });
   return { nuevos, existentes, despachados, errores, resumen };
 }
