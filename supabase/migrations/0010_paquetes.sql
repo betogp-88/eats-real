@@ -1,5 +1,6 @@
 -- Paquetes de Shopify: un SKU de paquete se descompone en productos al sincronizar.
 -- Ejecutar COMPLETO después de 0009. Aplica a public (Eats Real) y a maix.
+-- También da permisos a la clave de servicio (conector de Claude, Shopify, cron).
 
 -- ===== Paquetes de Shopify (surtidos que se descomponen en productos) — bloque por esquema =====
 set search_path to public, public;
@@ -80,3 +81,22 @@ end $$;
 grant select, insert, update, delete on paquetes, paquete_componentes to authenticated;
 
 reset search_path;
+
+-- ===== Clave de servicio (service_role): solo la usan las rutas /api del servidor =====
+-- Supabase ya no otorga permisos automáticos en tablas nuevas; sin esto el conector y la
+-- sincronización reciben «permission denied».
+do $$
+declare esq text;
+begin
+  for esq in select unnest(array['public','maix']) loop
+    if exists (select 1 from pg_namespace where nspname = esq) then
+      execute format('grant usage on schema %I to service_role', esq);
+      execute format('grant all on all tables in schema %I to service_role', esq);
+      execute format('grant all on all sequences in schema %I to service_role', esq);
+      execute format('grant execute on all functions in schema %I to service_role', esq);
+      execute format('alter default privileges in schema %I grant all on tables to service_role', esq);
+      execute format('alter default privileges in schema %I grant all on sequences to service_role', esq);
+      execute format('alter default privileges in schema %I grant execute on functions to service_role', esq);
+    end if;
+  end loop;
+end $$;

@@ -761,3 +761,12 @@ end $$;
 grant select, insert, update, delete on paquetes, paquete_componentes to authenticated;
 
 reset search_path;
+
+-- Clave de servicio (conector de Claude, sincronizaciones)
+grant usage on schema __SCHEMA__ to service_role;
+grant all on all tables in schema __SCHEMA__ to service_role;
+grant all on all sequences in schema __SCHEMA__ to service_role;
+grant execute on all functions in schema __SCHEMA__ to service_role;
+alter default privileges in schema __SCHEMA__ grant all on tables to service_role;
+alter default privileges in schema __SCHEMA__ grant all on sequences to service_role;
+alter default privileges in schema __SCHEMA__ grant execute on functions to service_role;
