@@ -48,6 +48,35 @@ insert into public.paquetes (nombre, shopify_sku, piezas, precio) values
   ('Paquete de 50 snacks', 'PAQ50', 50, 2050)
 on conflict (shopify_sku) do nothing;
 
+-- Resto del catálogo de Shopify (no publicado en la web). Entran inactivos y sin precio:
+-- se activan y completan en Productos cuando se vendan. El SKU de Shopify es el mismo que el interno.
+insert into public.productos (sku, nombre, presentacion, precio_lista, shopify_sku, categoria, activo) values
+  ('ER-MANGO-G',         'Mango empaque grande',             'Empaque grande', 0, 'ER-MANGO-G',         'fruta', false),
+  ('ER-PINA-G',          'Piña tamaño grande',               'Empaque grande', 0, 'ER-PINA-G',          'fruta', false),
+  ('ER-FRESA-G',         'Fresa empaque grande',             'Empaque grande', 0, 'ER-FRESA-G',         'fruta', false),
+  ('ER-PLATANO-G',       'Plátano tamaño grande',            'Empaque grande', 0, 'ER-PLATANO-G',       'fruta', false),
+  ('ER-MANZANA-G',       'Manzana tamaño grande',            'Empaque grande', 0, 'ER-MANZANA-G',       'fruta', false),
+  ('ER-MANGO-CH-G',      'Mango con chile tamaño grande',    'Empaque grande', 0, 'ER-MANGO-CH-G',      'fruta', false),
+  ('ER-PINA-CH',         'Piña con chile',                   'Bolsa',          0, 'ER-PINA-CH',         'fruta', false),
+  ('ER-MANZANA-CH',      'Manzana con chile',                'Bolsa',          0, 'ER-MANZANA-CH',      'fruta', false),
+  ('ER-MANGO-CH',        'Mango con chile',                  'Bolsa',          0, 'ER-MANGO-CH',        'fruta', false),
+  ('ER-BAR-PINA-ZAN-CH', 'Barrita Piña Zanahoria Chilito',   'Barrita',        0, 'ER-BAR-PINA-ZAN-CH', 'otro',  false),
+  ('ER-BAR-FRE-BET-CH',  'Barrita Fresa Betabel Chilito',    'Barrita',        0, 'ER-BAR-FRE-BET-CH',  'otro',  false),
+  ('ER-BAR-MANGO-ZAN',   'Barrita Mango Zanahoria',          'Barrita',        0, 'ER-BAR-MANGO-ZAN',   'otro',  false),
+  ('ER-BAR-FRE-ESP',     'Barrita Fresa Espinaca',           'Barrita',        0, 'ER-BAR-FRE-ESP',     'otro',  false),
+  ('ER-BAR-FRE-BET',     'Barrita Fresa Betabel',            'Barrita',        0, 'ER-BAR-FRE-BET',     'otro',  false)
+on conflict (sku) do nothing;
+
+-- Composición inicial de los paquetes: surtido parejo de las 5 frutas clásicas (editable en Productos)
+insert into public.paquete_componentes (paquete_id, producto_id, cantidad)
+select q.id, p.id, q.piezas / 5
+from public.paquetes q
+cross join public.productos p
+where q.shopify_sku in ('PAQ10','PAQ20','PAQ50')
+  and p.sku in ('ER-FRESA','ER-MANZANA','ER-MANGO','ER-PLATANO','ER-PINA')
+  and not exists (select 1 from public.paquete_componentes c where c.paquete_id = q.id)
+on conflict do nothing;
+
 -- ===== Paquetes de Shopify (surtidos que se descomponen en productos) — bloque por esquema =====
 set search_path to maix, public;
 
