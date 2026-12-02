@@ -24,11 +24,11 @@ export default async function RecepcionPage({ params }: PageProps<"/lotes/recepc
 
   return (
     <>
-      <PageHeader title={`Envío ${rec.codigo}`} subtitle={[maquilador, fecha(rec.fecha)].filter(Boolean).join(" · ")} back={{ href: "/lotes", label: "Producción" }} actions={<LinkButton href="/lotes/nuevo" variant="secondary">Nuevo envío</LinkButton>} />
+      <PageHeader title={`Lote ${rec.codigo}`} subtitle={[maquilador, fecha(rec.fecha)].filter(Boolean).join(" · ")} back={{ href: "/lotes", label: "Producción" }} actions={<LinkButton href="/lotes/nuevo" variant="secondary">Nuevo lote</LinkButton>} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <Stat label="Productos" value={num(lista.length)} />
         <Stat label="Bolsas" value={num(bolsas)} />
-        <Stat label="Costo del envío" value={money(total)} />
+        <Stat label="Costo total" value={money(total)} />
         <Stat label="Promedio por bolsa" value={bolsas ? money(total / bolsas) : "—"} hint="Ponderado por bolsas" />
       </div>
       <Card title="Costo por producto" padded={false}>

@@ -129,5 +129,5 @@ export async function crearRecepcion(_p: Result, fd: FormData): Promise<Result> 
   } });
   if (error) return { error: error.message.includes("crear_recepcion") ? "Falta correr la migración 0012_recepciones.sql en Supabase." : error.message };
   revalidar();
-  redirect(`/lotes/recepciones/${data}?ok=${encodeURIComponent(fd.get("recibir") === "on" ? "Envío guardado y en inventario" : "Envío guardado en borrador")}`);
+  redirect(`/lotes/recepciones/${data}?ok=${encodeURIComponent(fd.get("recibir") === "on" ? "Lote guardado y en inventario" : "Lote guardado en borrador")}`);
 }

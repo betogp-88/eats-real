@@ -15,7 +15,7 @@ export default async function LotesPage() {
 
   return (
     <>
-      <PageHeader title="Producción" subtitle="Cada lote fija el costo por bolsa que después se usa en el despacho" actions={<LinkButton href="/lotes/nuevo">Nuevo envío</LinkButton>} />
+      <PageHeader title="Producción" subtitle="Cada lote fija el costo por bolsa que después se usa en el despacho" actions={<LinkButton href="/lotes/nuevo">Nuevo lote</LinkButton>} />
       <Tabs items={tabsProduccion} current="lotes" />
       <Card padded={false}>
         {!lotes?.length ? <Empty action={<LinkButton href="/lotes/nuevo" variant="secondary">Crear el primer lote</LinkButton>}>Aún no hay lotes. Cuando el maquilador te entregue producto, regístralo aquí con sus costos.</Empty> : (
@@ -24,7 +24,7 @@ export default async function LotesPage() {
             <tbody>
               {lotes.map((l) => (
                 <tr key={l.id}>
-                  <td><Link href={`/lotes/${l.id}`} className="font-medium text-brand hover:underline">{l.codigo}</Link>{l.recepcion_id && <Link href={`/lotes/recepciones/${l.recepcion_id}`} className="block text-xs text-ink-soft hover:underline">Ver envío</Link>}</td>
+                  <td><Link href={`/lotes/${l.id}`} className="font-medium text-brand hover:underline">{l.codigo}</Link>{l.recepcion_id && <Link href={`/lotes/recepciones/${l.recepcion_id}`} className="block text-xs text-ink-soft hover:underline">Ver lote completo</Link>}</td>
                   <td>{(l.productos as unknown as { nombre: string } | null)?.nombre}</td>
                   <td className="text-ink-soft">{(l.maquiladores as unknown as { nombre: string } | null)?.nombre ?? "—"}</td>
                   <td>{fecha(l.fecha_produccion)}</td>

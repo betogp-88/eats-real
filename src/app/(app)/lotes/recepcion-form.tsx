@@ -13,20 +13,19 @@ type Opcion = { id: string; nombre: string };
 const COLUMNAS = [
   { key: "maquila", concepto: "Maquila" },
   { key: "empaque", concepto: "Empaque" },
-  { key: "envio", concepto: "Envío / guía" },
-  { key: "otros", concepto: "Otros" },
+  { key: "otro", concepto: "Otro" },
 ] as const;
 type Clave = (typeof COLUMNAS)[number]["key"];
 type Linea = { producto_id: string; bolsas: number } & Record<Clave, number>;
 type Compartido = { concepto: string; monto: number };
 
-const lineaVacia = (): Linea => ({ producto_id: "", bolsas: 0, maquila: 0, empaque: 0, envio: 0, otros: 0 });
+const lineaVacia = (): Linea => ({ producto_id: "", bolsas: 0, maquila: 0, empaque: 0, otro: 0 });
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export function RecepcionForm({ productos, maquiladores, codigoSugerido }: { productos: Producto[]; maquiladores: Opcion[]; codigoSugerido: string }) {
   const [state, action, pending] = useActionState(crearRecepcion, undefined);
   const [lineas, setLineas] = useState<Linea[]>([lineaVacia(), lineaVacia()]);
-  const [compartidos, setCompartidos] = useState<Compartido[]>([{ concepto: "Flete del envío", monto: 0 }]);
+  const [compartidos, setCompartidos] = useState<Compartido[]>([{ concepto: "Flete / guía", monto: 0 }]);
   const set = (i: number, patch: Partial<Linea>) => setLineas((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const opciones = productos.map((p) => ({ id: p.id, label: `${p.nombre} · ${p.sku}` }));
 
@@ -53,7 +52,7 @@ export function RecepcionForm({ productos, maquiladores, codigoSugerido }: { pro
   return (
     <form action={action} className="space-y-6">
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Field label="Código del envío" hint="Cada producto queda como lote CÓDIGO-SKU"><input name="codigo" required defaultValue={codigoSugerido} /></Field>
+        <Field label="Código del lote" hint="Cada producto queda como CÓDIGO-SKU"><input name="codigo" required defaultValue={codigoSugerido} /></Field>
         <Field label="Maquilador">
           <select name="maquilador_id" defaultValue={maquiladores.length === 1 ? maquiladores[0].id : ""}><option value="">—</option>{maquiladores.map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select>
         </Field>
@@ -62,10 +61,10 @@ export function RecepcionForm({ productos, maquiladores, codigoSugerido }: { pro
       </div>
 
       <div>
-        <p className="text-sm font-semibold mb-1">Productos del envío</p>
+        <p className="text-sm font-semibold mb-1">Productos del lote</p>
         <p className="text-xs text-ink-soft mb-2">Montos totales de cada producto, no por bolsa. El costo por bolsa se calcula solo.</p>
         <div className="overflow-x-auto rounded-lg border border-line">
-          <table className="min-w-[56rem]">
+          <table className="min-w-[48rem]">
             <thead><tr><th className="w-64">Producto</th><th className="w-24 text-right">Bolsas</th>{COLUMNAS.map((c) => <th key={c.key} className="w-32 text-right">{c.concepto}</th>)}<th className="text-right">Total</th><th className="text-right">Por bolsa</th><th className="w-8"></th></tr></thead>
             <tbody>
               {lineas.map((l, i) => {
@@ -89,7 +88,7 @@ export function RecepcionForm({ productos, maquiladores, codigoSugerido }: { pro
 
       <div className="grid lg:grid-cols-2 gap-4">
         <div className="rounded-lg border border-line p-3">
-          <p className="text-sm font-semibold mb-1">Costos de todo el envío</p>
+          <p className="text-sm font-semibold mb-1">Gastos que afectan a todas las bolsas</p>
           <p className="text-xs text-ink-soft mb-2">Por ejemplo una sola guía o flete. Se reparte entre los productos según sus bolsas.</p>
           <div className="space-y-2">
             {compartidos.map((c, i) => (
@@ -100,11 +99,11 @@ export function RecepcionForm({ productos, maquiladores, codigoSugerido }: { pro
               </div>
             ))}
           </div>
-          <button type="button" onClick={() => setCompartidos((cs) => [...cs, { concepto: "", monto: 0 }])} className="text-sm text-brand hover:underline mt-2">+ Agregar costo del envío</button>
+          <button type="button" onClick={() => setCompartidos((cs) => [...cs, { concepto: "", monto: 0 }])} className="text-sm text-brand hover:underline mt-2">+ Agregar gasto</button>
         </div>
         <div className="rounded-lg bg-brand-light/10 border border-brand-light/40 p-4 grid grid-cols-3 gap-3 text-center self-start">
           <div><p className="text-xs text-ink-soft">Bolsas</p><p className="text-xl font-semibold">{num(totalBolsas)}</p></div>
-          <div><p className="text-xs text-ink-soft">Costo del envío</p><p className="text-xl font-semibold">{money(costoTotal)}</p></div>
+          <div><p className="text-xs text-ink-soft">Costo total</p><p className="text-xl font-semibold">{money(costoTotal)}</p></div>
           <div><p className="text-xs text-ink-soft">Promedio por bolsa</p><p className="text-xl font-semibold text-brand">{totalBolsas ? money(costoTotal / totalBolsas) : "—"}</p></div>
         </div>
       </div>
@@ -117,7 +116,7 @@ export function RecepcionForm({ productos, maquiladores, codigoSugerido }: { pro
 
       {state?.error && <Alert>{state.error}</Alert>}
       <div className="flex flex-wrap gap-2 items-center">
-        <Button type="submit" disabled={pending || !validas.length}>{pending ? "Guardando…" : `Guardar envío (${validas.length} producto${validas.length === 1 ? "" : "s"})`}</Button>
+        <Button type="submit" disabled={pending || !validas.length}>{pending ? "Guardando…" : `Guardar lote (${validas.length} producto${validas.length === 1 ? "" : "s"})`}</Button>
         <LinkButton href="/lotes" variant="ghost">Cancelar</LinkButton>
       </div>
     </form>

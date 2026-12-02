@@ -29,7 +29,7 @@ grant all on recepciones to service_role;
 create or replace function crear_recepcion(p jsonb) returns uuid language plpgsql set search_path = public, public as $$
 declare v_rec uuid; v_lote uuid; l jsonb; c jsonb; v_sku text; v_codigo text;
 begin
-  if coalesce(trim(p->>'codigo'), '') = '' then raise exception 'Falta el código del envío'; end if;
+  if coalesce(trim(p->>'codigo'), '') = '' then raise exception 'Falta el código del lote'; end if;
   if jsonb_array_length(coalesce(p->'lineas', '[]'::jsonb)) = 0 then raise exception 'Agrega al menos un producto'; end if;
   insert into recepciones (codigo, maquilador_id, fecha, notas)
   values (upper(trim(p->>'codigo')), nullif(p->>'maquilador_id', '')::uuid, coalesce(nullif(p->>'fecha_produccion', '')::date, current_date), nullif(trim(p->>'notas'), ''))
@@ -54,7 +54,7 @@ begin
   end loop;
   return v_rec;
 exception when unique_violation then
-  raise exception 'Ya existe un envío o lote con ese código';
+  raise exception 'Ya existe un lote con ese código';
 end $$;
 revoke execute on function crear_recepcion(jsonb) from public, anon;
 grant execute on function crear_recepcion(jsonb) to authenticated, service_role;
@@ -89,7 +89,7 @@ grant all on recepciones to service_role;
 create or replace function crear_recepcion(p jsonb) returns uuid language plpgsql set search_path = maix, public as $$
 declare v_rec uuid; v_lote uuid; l jsonb; c jsonb; v_sku text; v_codigo text;
 begin
-  if coalesce(trim(p->>'codigo'), '') = '' then raise exception 'Falta el código del envío'; end if;
+  if coalesce(trim(p->>'codigo'), '') = '' then raise exception 'Falta el código del lote'; end if;
   if jsonb_array_length(coalesce(p->'lineas', '[]'::jsonb)) = 0 then raise exception 'Agrega al menos un producto'; end if;
   insert into recepciones (codigo, maquilador_id, fecha, notas)
   values (upper(trim(p->>'codigo')), nullif(p->>'maquilador_id', '')::uuid, coalesce(nullif(p->>'fecha_produccion', '')::date, current_date), nullif(trim(p->>'notas'), ''))
@@ -114,7 +114,7 @@ begin
   end loop;
   return v_rec;
 exception when unique_violation then
-  raise exception 'Ya existe un envío o lote con ese código';
+  raise exception 'Ya existe un lote con ese código';
 end $$;
 revoke execute on function crear_recepcion(jsonb) from public, anon;
 grant execute on function crear_recepcion(jsonb) to authenticated, service_role;

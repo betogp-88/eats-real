@@ -20,7 +20,7 @@ export default async function LotePage({ params, searchParams }: PageProps<"/lot
     if (sp.tipo === "uno") {
       return (
         <>
-          <PageHeader title="Nuevo lote de un producto" subtitle="Producto, bolsas y costos en un solo paso" back={{ href: "/lotes", label: "Producción" }} actions={<LinkButton href="/lotes/nuevo" variant="secondary">Envío con varios productos</LinkButton>} />
+          <PageHeader title="Nuevo lote de un producto" subtitle="Producto, bolsas y costos en un solo paso" back={{ href: "/lotes", label: "Producción" }} actions={<LinkButton href="/lotes/nuevo" variant="secondary">Lote con varios productos</LinkButton>} />
           <Card className="max-w-3xl"><LoteForm productos={productos ?? []} maquiladores={maquiladores ?? []} /></Card>
         </>
       );
@@ -29,10 +29,10 @@ export default async function LotePage({ params, searchParams }: PageProps<"/lot
       supabase.from("productos").select("id, nombre, sku").eq("activo", true).order("nombre"),
       supabase.from("recepciones").select("id", { count: "exact", head: true }).gte("fecha", `${new Date().getFullYear()}-01-01`),
     ]);
-    const codigo = `ENV-${new Date().getFullYear()}-${String((count ?? 0) + 1).padStart(3, "0")}`;
+    const codigo = `L-${new Date().getFullYear()}-${String((count ?? 0) + 1).padStart(3, "0")}`;
     return (
       <>
-        <PageHeader title="Nuevo envío del maquilador" subtitle="Varios sabores en un envío: cada uno queda como lote con su propio costo por bolsa" back={{ href: "/lotes", label: "Producción" }} actions={<LinkButton href="/lotes/nuevo?tipo=uno" variant="ghost">Un solo producto</LinkButton>} />
+        <PageHeader title="Nuevo lote" subtitle="Uno o varios sabores del maquilador; cada sabor guarda su propio costo por bolsa" back={{ href: "/lotes", label: "Producción" }} actions={<LinkButton href="/lotes/nuevo?tipo=uno" variant="ghost">Un solo producto</LinkButton>} />
         <Card><RecepcionForm productos={conSku ?? []} maquiladores={maquiladores ?? []} codigoSugerido={codigo} /></Card>
       </>
     );
