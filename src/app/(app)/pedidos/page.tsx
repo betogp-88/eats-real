@@ -24,7 +24,7 @@ export default async function PedidosPage({ searchParams }: PageProps<"/pedidos"
     <>
       <PageHeader title="Pedidos" subtitle="Ventas de todos los canales y su despacho" actions={<><LinkButton href="/pedidos/importar" variant="secondary">Importar Amazon</LinkButton><LinkButton href="/pedidos/nuevo" variant="accent">Nuevo pedido</LinkButton></>} />
       <div className="flex flex-wrap gap-2 mb-4 items-center">
-        <form className="flex gap-2">{estado && <input type="hidden" name="estado" value={estado} />}{canal && <input type="hidden" name="canal" value={canal} />}<input name="q" defaultValue={q} placeholder="Buscar por cliente o referencia" className="w-60" /><button className="rounded-lg bg-white border border-line px-3 text-sm">Buscar</button></form>
+        <form className="flex gap-2">{estado && <input type="hidden" name="estado" value={estado} />}{canal && <input type="hidden" name="canal" value={canal} />}<input name="q" defaultValue={q} placeholder="Buscar por cliente o referencia" className="w-60" /><button className="rounded-xl bg-white border border-line px-3.5 text-sm min-h-[2.625rem] hover:border-brand-light">Buscar</button></form>
         <span className="hidden sm:block w-px h-6 bg-line mx-1" />
         <Chip href={link({ estado: "" })} active={!estado}>Todos</Chip>
         {Object.entries(ESTADOS_PEDIDO).map(([k, v]) => <Chip key={k} href={link({ estado: k })} active={estado === k}>{v}</Chip>)}

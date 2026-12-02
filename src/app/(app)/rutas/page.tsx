@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { BotonModal } from "@/components/ui/client";
 import { conResumen } from "@/lib/resumenes";
 import { PageHeader, Card, Badge, Empty, LinkButton } from "@/components/ui";
 import { fecha } from "@/lib/utils";
@@ -22,10 +23,11 @@ export default async function RutasPage() {
 
   return (
     <>
-      <PageHeader title="Rutas" subtitle={`Hoy es ${DIAS[hoyDia].toLowerCase()}${deHoy.length ? `: toca ${deHoy.map((r) => r.nombre).join(", ")}` : ". No hay rutas programadas para hoy."}`} />
+      <PageHeader title="Rutas" subtitle={`Hoy es ${DIAS[hoyDia].toLowerCase()}${deHoy.length ? `: toca ${deHoy.map((r) => r.nombre).join(", ")}` : ". No hay rutas programadas para hoy; abre cualquiera de la lista."}`}
+        actions={<BotonModal label="Nueva ruta" titulo="Nueva ruta"><RutaForm perfiles={perfiles} /></BotonModal>} />
       <div className="grid lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 space-y-3">
-          {!lista.length && <Card><Empty>Aún no hay rutas. Crea la primera a la derecha y luego asígnale tiendas.</Empty></Card>}
+          {!lista.length && <Card><Empty>Aún no hay rutas. Crea la primera con «Nueva ruta» y luego asígnale tiendas.</Empty></Card>}
           {lista.map((r) => {
             const s = r.rutas_resumen;
             const esHoy = r.activo && r.dia_semana === hoyDia;
@@ -49,14 +51,16 @@ export default async function RutasPage() {
           })}
         </div>
         <div className="space-y-4">
-          <Card title="Nueva ruta"><RutaForm perfiles={perfiles} /></Card>
           <Card title="Cómo funciona">
             <ol className="list-decimal pl-5 text-sm text-ink-soft space-y-1">
               <li>Crea la ruta con su día y frecuencia.</li>
               <li>Entra a la ruta y agrégale tiendas en el orden en que las visitas.</li>
               <li>El día de la ruta, abre la ruta y ve palomeando cada tienda con «Visitar»: cuentas, cobras, repones y tomas foto.</li>
             </ol>
-            <p className="text-sm text-ink-soft mt-3"><LinkButton href="/puntos-venta/importar" variant="secondary">Importar tiendas desde Excel</LinkButton></p>
+            <div className="flex flex-wrap gap-2 mt-3">
+              <LinkButton href="/puntos-venta/importar" variant="secondary">Importar tiendas desde Excel</LinkButton>
+              <a href="/plantillas/puntos_venta.csv" download className="text-sm text-brand hover:underline self-center">Descargar ejemplo</a>
+            </div>
           </Card>
         </div>
       </div>

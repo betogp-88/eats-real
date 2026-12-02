@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { Atajos, Tecla } from "@/components/atajos";
 import { conResumen } from "@/lib/resumenes";
 import { PageHeader, Stat, Card, Empty, Badge, LinkButton, WhatsApp } from "@/components/ui";
 import { money, num, fecha, diasTexto, pct, CANALES } from "@/lib/utils";
@@ -18,10 +19,12 @@ export default async function Home() {
     supabase.from("puntos_venta").select("id, nombre, telefono").eq("activo", true).limit(1000),
     supabase.from("tareas").select("id, titulo, prioridad, fecha_limite").eq("asignado_a", user?.id ?? "").eq("estado", "pendiente").order("fecha_limite", { ascending: true, nullsFirst: false }).limit(6),
   ]);
-  const { data: rutasHoy0 } = await supabase.from("rutas").select("id, nombre").eq("activo", true).eq("dia_semana", new Date().getDay());
+  const { data: rutasActivas } = await supabase.from("rutas").select("id, nombre, dia_semana").eq("activo", true).order("dia_semana", { nullsFirst: false }).order("nombre");
+  const rutasHoy0 = (rutasActivas ?? []).filter((x) => x.dia_semana === new Date().getDay());
+  const otrasRutas = (rutasActivas ?? []).filter((x) => x.dia_semana !== new Date().getDay());
   const [rutasHoy, clientesR, puntosR] = await Promise.all([
     conResumen(supabase, rutasHoy0, "rutas_resumen", "tiendas, visitadas_hoy"),
-    conResumen(supabase, clientes, "clientes_resumen", "dias_sin_comprar, ultima_compra, pedidos"),
+    conResumen(supabase, clientes, "clientes_resumen", "dias_sin_comprar, ultima_compra, primera_compra, pedidos"),
     conResumen(supabase, puntos, "puntos_venta_resumen", "dias_sin_pedir, dias_entre_pedidos, ultimo_pedido"),
   ]);
 
@@ -32,8 +35,16 @@ export default async function Home() {
   const stock = new Map<string, number>();
   for (const e of existencias ?? []) if ((e.ubicaciones as unknown as { tipo: string } | null)?.tipo === "almacen") stock.set(e.producto_id, (stock.get(e.producto_id) ?? 0) + e.cantidad);
 
-  type C = { id: string; nombre: string; telefono: string | null; clientes_resumen: { dias_sin_comprar: number | null; ultima_compra: string | null; pedidos: number } | null };
-  const contactar = (clientesR as unknown as C[]).filter((c) => c.clientes_resumen?.dias_sin_comprar != null && c.clientes_resumen.dias_sin_comprar > 30).sort((a, b) => b.clientes_resumen!.dias_sin_comprar! - a.clientes_resumen!.dias_sin_comprar!).slice(0, 6);
+  type C = { id: string; nombre: string; telefono: string | null; clientes_resumen: { dias_sin_comprar: number | null; ultima_compra: string | null; primera_compra: string | null; pedidos: number } | null };
+  // A quién escribir: quien ya pasó su ritmo habitual de compra (promedio entre sus pedidos, mínimo 14 días);
+  // con una sola compra, a los 30 días. Se ordena por qué tan atrasado va respecto a su ritmo.
+  const ritmoDe = (r: NonNullable<C["clientes_resumen"]>) => r.pedidos >= 2 && r.primera_compra && r.ultima_compra
+    ? Math.max(14, Math.round((new Date(r.ultima_compra).getTime() - new Date(r.primera_compra).getTime()) / 86400000 / (r.pedidos - 1)))
+    : 30;
+  const contactar = (clientesR as unknown as C[])
+    .filter((c) => c.clientes_resumen?.dias_sin_comprar != null && c.clientes_resumen.dias_sin_comprar > ritmoDe(c.clientes_resumen))
+    .map((c) => ({ ...c, ritmo: ritmoDe(c.clientes_resumen!), atraso: c.clientes_resumen!.dias_sin_comprar! / ritmoDe(c.clientes_resumen!) }))
+    .sort((a, b) => b.atraso - a.atraso).slice(0, 6);
   type P = { id: string; nombre: string; telefono: string | null; puntos_venta_resumen: { dias_sin_pedir: number | null; dias_entre_pedidos: number | null; ultimo_pedido: string | null } | null };
   const visitarTodos = (puntosR as unknown as P[]).filter((p) => { const s = p.puntos_venta_resumen; return s?.dias_entre_pedidos != null && s.dias_sin_pedir != null && s.dias_sin_pedir > s.dias_entre_pedidos; }).sort((a, b) => (b.puntos_venta_resumen!.dias_sin_pedir ?? 0) - (a.puntos_venta_resumen!.dias_sin_pedir ?? 0));
   const visitar = visitarTodos.slice(0, 8);
@@ -41,7 +52,8 @@ export default async function Home() {
   return (
     <>
       <PageHeader title="Inicio" subtitle="Lo que hay que hacer hoy y cómo va el mes"
-        actions={<><LinkButton href="/pedidos/nuevo" variant="accent">Nuevo pedido</LinkButton><LinkButton href="/lotes/nuevo" variant="secondary">Nuevo lote</LinkButton><LinkButton href="/clientes/nuevo" variant="secondary">Nuevo cliente</LinkButton></>} />
+        actions={<><LinkButton href="/pedidos/nuevo" variant="accent">Nuevo pedido<Tecla>N</Tecla></LinkButton><LinkButton href="/lotes/nuevo" variant="secondary">Nuevo lote<Tecla>L</Tecla></LinkButton><LinkButton href="/clientes/nuevo" variant="secondary">Nuevo cliente<Tecla>C</Tecla></LinkButton></>} />
+      <Atajos teclas={{ n: "/pedidos/nuevo", l: "/lotes/nuevo", c: "/clientes/nuevo" }} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <Stat label="Ventas del mes" value={money(ventas)} />
         <Stat label="Utilidad bruta" value={money(bruta)} hint={`${pct(bruta, ventas)} de margen`} />
@@ -55,6 +67,12 @@ export default async function Home() {
             <p className="text-sm text-ink-soft">{rutasHoy.map((r) => { const s = (r as typeof r & { rutas_resumen: unknown }).rutas_resumen as unknown as { tiendas: number; visitadas_hoy: number } | null; return `${r.nombre}: ${s?.visitadas_hoy ?? 0} de ${s?.tiendas ?? 0} tiendas visitadas`; }).join(" · ")}</p>
           </div>
           <div className="flex gap-2">{(rutasHoy ?? []).map((r) => <LinkButton key={r.id} href={`/rutas/${r.id}`} variant="accent">Abrir {r.nombre}</LinkButton>)}</div>
+        </div>
+      )}
+      {otrasRutas.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-ink-soft">{rutasHoy.length ? "Otras rutas:" : "Hoy no toca ruta. Abrir:"}</span>
+          {otrasRutas.map((x) => <Link key={x.id} href={`/rutas/${x.id}`} className="rounded-full border border-line bg-white px-3 py-1 hover:border-brand-light">{x.nombre}{x.dia_semana != null && <span className="text-ink-soft"> · {DIAS[x.dia_semana].slice(0, 3).toLowerCase()}</span>}</Link>)}
         </div>
       )}
       <div className="grid lg:grid-cols-2 gap-4">
@@ -78,9 +96,9 @@ export default async function Home() {
           ); })}</tbody></table>
         </Card>
         <Card title="Clientes a los que conviene escribir" actions={<Link href="/clientes?f=riesgo" className="text-sm text-brand hover:underline">Ver lista</Link>} padded={false}>
-          {!contactar.length ? <Empty>Nadie lleva más de 30 días sin comprar.</Empty> : (
+          {!contactar.length ? <Empty>Nadie se ha pasado de su ritmo habitual de compra.</Empty> : (
             <table><tbody>{contactar.map((c) => (
-              <tr key={c.id}><td><Link href={`/clientes/${c.id}`} className="text-brand hover:underline font-medium">{c.nombre}</Link></td><td className="text-ink-soft">{diasTexto(c.clientes_resumen!.dias_sin_comprar)} · {c.clientes_resumen!.pedidos} pedidos</td><td className="text-right"><WhatsApp telefono={c.telefono} /></td></tr>
+              <tr key={c.id}><td><Link href={`/clientes/${c.id}`} className="text-brand hover:underline font-medium">{c.nombre}</Link></td><td className="text-ink-soft">Compró {diasTexto(c.clientes_resumen!.dias_sin_comprar)} · {c.clientes_resumen!.pedidos > 1 ? `suele comprar cada ${c.ritmo} días` : "una sola compra"}</td><td className="text-right"><WhatsApp telefono={c.telefono} /></td></tr>
             ))}</tbody></table>
           )}
         </Card>

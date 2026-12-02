@@ -39,7 +39,12 @@ export default async function PuntosVentaPage({ searchParams }: PageProps<"/punt
 
   return (
     <>
-      <PageHeader title="Puntos de venta" subtitle={`Tiendas que venden ${empresa.nombre}, a consignación o compra directa`} actions={<LinkButton href="/puntos-venta/nuevo">Nuevo punto de venta</LinkButton>} />
+      <PageHeader title="Puntos de venta" subtitle={`Tiendas que venden ${empresa.nombre}, a consignación o compra directa`} actions={<>
+        <LinkButton href="/puntos-venta/importar" variant="secondary">Importar</LinkButton>
+        <a href="/puntos-venta/exportar" download className="text-sm text-brand hover:underline self-center px-1">Exportar</a>
+        <a href="/plantillas/puntos_venta.csv" download className="text-sm text-brand hover:underline self-center px-1">Descargar ejemplo</a>
+        <LinkButton href="/puntos-venta/nuevo">Nuevo punto de venta</LinkButton>
+      </>} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <Stat label="Activos" value={num(activos.length)} hint={`${(rutasList ?? []).length} rutas`} />
         <Stat label="Toca visitar" value={num(porVisitar)} hint="pasaron su ritmo de pedido" color={porVisitar ? "red" : "brand"} />
@@ -47,7 +52,7 @@ export default async function PuntosVentaPage({ searchParams }: PageProps<"/punt
         <Stat label="Por cobrar" value={money(saldo)} hint="saldo pendiente en tiendas" color={saldo > 0 ? "red" : "brand"} />
       </div>
       <div className="flex flex-wrap gap-2 mb-4 items-center">
-        <form className="flex gap-2">{ruta && <input type="hidden" name="ruta" value={ruta} />}<input type="hidden" name="f" value={f} /><input name="q" defaultValue={q} placeholder="Buscar tienda, contacto o teléfono" className="w-64" /><button className="rounded-lg bg-white border border-line px-3 text-sm">Buscar</button></form>
+        <form className="flex gap-2">{ruta && <input type="hidden" name="ruta" value={ruta} />}<input type="hidden" name="f" value={f} /><input name="q" defaultValue={q} placeholder="Buscar tienda, contacto o teléfono" className="w-64" /><button className="rounded-xl bg-white border border-line px-3.5 text-sm min-h-[2.625rem] hover:border-brand-light">Buscar</button></form>
         <span className="hidden sm:block w-px h-6 bg-line mx-1" />
         <Chip href={link({ f: "activos" })} active={f === "activos"}>Activos</Chip>
         <Chip href={link({ f: "visitar" })} active={f === "visitar"}>Toca visitar</Chip>
@@ -58,7 +63,7 @@ export default async function PuntosVentaPage({ searchParams }: PageProps<"/punt
         <form className="ml-auto flex items-center gap-2 text-sm">
           <input type="hidden" name="f" value={f} />{q && <input type="hidden" name="q" value={q} />}
           <select name="ruta" defaultValue={ruta} className="w-auto"><option value="">Todas las rutas</option>{(rutasList ?? []).map((r) => <option key={r.id} value={r.id}>{r.nombre}</option>)}<option value="sin">Sin ruta</option></select>
-          <button className="rounded-lg bg-white border border-line px-3 py-2 text-sm">Filtrar</button>
+          <button className="rounded-xl bg-white border border-line px-3.5 text-sm min-h-[2.625rem] hover:border-brand-light">Filtrar</button>
         </form>
       </div>
       <Card padded={false}>

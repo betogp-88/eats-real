@@ -91,6 +91,7 @@ export async function crearPedido(_p: Result, fd: FormData): Promise<Result> {
     redirect(`/pedidos/${data.id}?${err ? `error=${encodeURIComponent(err)}` : "ok=Pedido guardado y despachado"}`);
   }
   revalidar();
+  if (fd.get("accion") === "otro") redirect(`/pedidos/nuevo?${new URLSearchParams({ canal, fecha: pedido.fecha, ok: `Pedido de ${cliente_nombre ?? "punto de venta"} guardado. Captura el siguiente.`, t: String(Date.now()) })}`);
   redirect(`/pedidos/${data.id}?ok=Pedido guardado`);
 }
 

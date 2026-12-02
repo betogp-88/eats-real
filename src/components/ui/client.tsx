@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Alert, Button } from "./index";
 import { cn } from "@/lib/utils";
@@ -68,5 +68,24 @@ export function Toast() {
     <div className={cn("fixed bottom-4 left-1/2 -translate-x-1/2 z-50 rounded-lg px-4 py-2.5 text-sm shadow-lg max-w-[90vw]", ok ? "bg-brand text-white" : "bg-red-600 text-white")} role="status">
       {texto}
     </div>
+  );
+}
+
+/** Botón que abre una ventana emergente (dialog nativo) con el contenido dado, p. ej. un formulario de alta. */
+export function BotonModal({ label, titulo, children, variant = "primary" }: { label: ReactNode; titulo: string; children: ReactNode; variant?: "primary" | "secondary" | "accent" }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <Button type="button" variant={variant} onClick={() => ref.current?.showModal()}>{label}</Button>
+      <dialog ref={ref} className="modal" onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
+        <div className="p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-brand">{titulo}</h2>
+            <button type="button" onClick={() => ref.current?.close()} className="text-ink-soft hover:text-ink text-2xl leading-none" aria-label="Cerrar">×</button>
+          </div>
+          {children}
+        </div>
+      </dialog>
+    </>
   );
 }

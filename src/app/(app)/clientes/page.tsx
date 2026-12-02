@@ -26,7 +26,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
     <>
       <PageHeader title="Clientes" subtitle="Ordenados por los que llevan más tiempo sin comprar" actions={<LinkButton href="/clientes/nuevo">Nuevo cliente</LinkButton>} />
       <div className="flex flex-wrap gap-2 mb-4 items-center">
-        <form className="flex gap-2"><input name="q" defaultValue={q} placeholder="Buscar por nombre, celular o correo" className="w-64" />{filtro && <input type="hidden" name="f" value={filtro} />}<button className="rounded-lg bg-white border border-line px-3 text-sm">Buscar</button></form>
+        <form className="flex gap-2"><input name="q" defaultValue={q} placeholder="Buscar por nombre, celular o correo" className="w-64" />{filtro && <input type="hidden" name="f" value={filtro} />}<button className="rounded-xl bg-white border border-line px-3.5 text-sm min-h-[2.625rem] hover:border-brand-light">Buscar</button></form>
         <Chip href={link("")} active={!filtro}>Todos</Chip>
         <Chip href={link("riesgo")} active={filtro === "riesgo"}>Por contactar</Chip>
         <Chip href={link("activos")} active={filtro === "activos"}>Activos</Chip>

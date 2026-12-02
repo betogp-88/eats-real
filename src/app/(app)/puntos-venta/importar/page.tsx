@@ -21,7 +21,7 @@ export default function ImportarPuntosVentaPage() {
             <li><strong>orden</strong>: posición dentro de la ruta (1, 2, 3…).</li>
             <li>Las tiendas que ya existan con el mismo nombre se omiten, así que puedes subir el archivo varias veces.</li>
           </ul>
-          <p className="text-sm mt-3"><a href="/plantillas/puntos_venta.csv" download className="text-brand hover:underline">Descargar plantilla de ejemplo</a></p>
+          <div className="flex flex-wrap gap-2 mt-3"><a href="/plantillas/puntos_venta.csv" download className="inline-flex items-center rounded-xl border border-line bg-white px-3 py-2 text-sm font-medium text-brand hover:border-brand-light">Descargar plantilla de ejemplo</a><a href="/puntos-venta/exportar" download className="inline-flex items-center rounded-xl border border-line bg-white px-3 py-2 text-sm font-medium text-brand hover:border-brand-light">Exportar mis puntos de venta</a></div>
         </Card>
       </div>
     </>
