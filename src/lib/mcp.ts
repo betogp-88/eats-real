@@ -7,6 +7,7 @@ import { resumenDelMes, marketingDelMes, webDelMes, CANALES_META } from "@/lib/d
 import { kpisDelMes, nombreMes } from "@/lib/consejo";
 import { sugerirDespacho, asignacionesDe } from "@/lib/fifo";
 import { mesActual } from "@/lib/utils";
+import { sincronizarShopify, publicarInventarioShopify, shopifyConfigurado } from "@/lib/shopify";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = SupabaseClient<any, string, string, any, any>;
 
@@ -103,6 +104,24 @@ export function crearHandlerMcp(ctx: Contexto) {
       title: "Notas semanales", description: "Últimas notas del dashboard (hallazgos y acciones).",
       inputSchema: z.object({ limite: z.number().int().min(1).max(50).default(5) }),
     }, async ({ limite }) => ok((await sb.from("notas").select("fecha, autor_nombre, tipo, texto").order("fecha", { ascending: false }).limit(limite)).data));
+
+    server.registerTool("sincronizar_shopify", {
+      title: "Sincronizar Shopify",
+      description: "Trae de Shopify los pedidos creados o actualizados en el periodo, despacha los ya enviados, actualiza métricas web y publica el inventario disponible. Devuelve el resumen y los avisos.",
+      inputSchema: z.object({ dias: z.union([z.literal(7), z.literal(15), z.literal(30)]).default(7) }),
+    }, async ({ dias }) => {
+      if (!shopifyConfigurado()) return fail("Shopify no está configurado en esta empresa.");
+      try { const r = await sincronizarShopify(dias); return ok({ resumen: r.resumen, avisos: r.errores }); } catch (e) { return fail(e instanceof Error ? e.message : "Error al sincronizar"); }
+    });
+
+    server.registerTool("publicar_inventario_shopify", {
+      title: "Publicar inventario en Shopify",
+      description: "Publica en Shopify el disponible de la app (almacén menos comprometido) de los productos con lotes registrados, y cuántos paquetes se pueden armar.",
+      inputSchema: z.object({}),
+    }, async () => {
+      if (!shopifyConfigurado()) return fail("Shopify no está configurado en esta empresa.");
+      return ok(await publicarInventarioShopify());
+    });
 
     server.registerTool("get_pedidos", {
       title: "Pedidos", description: "Pedidos de un periodo con canal, cliente, total, estado y pago.",
