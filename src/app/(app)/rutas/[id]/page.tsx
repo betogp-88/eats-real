@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { conResumen } from "@/lib/resumenes";
 import { PageHeader, Card, Badge, Empty, LinkButton, Stat, Panel, Field } from "@/components/ui";
 import { ActionForm, ConfirmButton } from "@/components/ui/client";
 import { money, fecha, num, MODALIDADES } from "@/lib/utils";
@@ -15,13 +16,13 @@ export default async function RutaPage({ params }: PageProps<"/rutas/[id]">) {
   const hoy = new Date().toISOString().slice(0, 10);
   const [{ data: ruta }, { data: tiendas }, { data: sinRuta }, { data: miembros }] = await Promise.all([
     supabase.from("rutas").select("*").eq("id", id).maybeSingle(),
-    supabase.from("puntos_venta").select("id, nombre, contacto, telefono, direccion, modalidad, orden, activo, puntos_venta_resumen(inventario, saldo_pendiente, ultima_visita, ultimo_pedido, dias_sin_pedir)").eq("ruta_id", id).order("orden", { nullsFirst: false }).order("nombre"),
+    supabase.from("puntos_venta").select("id, nombre, contacto, telefono, direccion, modalidad, orden, activo").eq("ruta_id", id).order("orden", { nullsFirst: false }).order("nombre"),
     supabase.from("puntos_venta").select("id, nombre").is("ruta_id", null).eq("activo", true).order("nombre").limit(1000),
     supabase.schema("public").from("membresias").select("perfiles(id, nombre, email)").eq("empresa", empresa.slug),
   ]);
   if (!ruta) notFound();
   type T = { id: string; nombre: string; contacto: string | null; telefono: string | null; direccion: string | null; modalidad: string; orden: number | null; activo: boolean; puntos_venta_resumen: { inventario: number; saldo_pendiente: number; ultima_visita: string | null; ultimo_pedido: string | null; dias_sin_pedir: number | null } | null };
-  const lista = ((tiendas ?? []) as unknown as T[]).filter((t) => t.activo);
+  const lista = ((await conResumen(supabase, tiendas, "puntos_venta_resumen", "inventario, saldo_pendiente, ultima_visita, ultimo_pedido, dias_sin_pedir")) as unknown as T[]).filter((t) => t.activo);
   const { data: vHoy } = lista.length
     ? await supabase.from("visitas").select("id, punto_venta_id, resultado, vendido, cobro_monto").gte("fecha", hoy + "T00:00:00").in("punto_venta_id", lista.map((t) => t.id))
     : { data: [] as { id: string; punto_venta_id: string; resultado: string; vendido: number; cobro_monto: number }[] };

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createMcpHandler } from "mcp-handler";
 import { disponibilidadAlmacen } from "@/lib/inventario";
+import { conResumen } from "@/lib/resumenes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { empresa } from "@/lib/empresa";
 import { resumenDelMes, marketingDelMes, webDelMes, CANALES_META } from "@/lib/dashboard";
@@ -81,11 +82,11 @@ export function crearHandlerMcp(ctx: Contexto) {
       title: "Puntos de venta", description: "Lista de tiendas con ciudad, ruta, modalidad, última visita, saldo pendiente y ventas.",
       inputSchema: z.object({ buscar: z.string().optional().describe("Texto para filtrar por nombre o ciudad"), solo_activos: z.boolean().default(true) }),
     }, async ({ buscar, solo_activos }) => {
-      let q = sb.from("puntos_venta").select("id, nombre, ciudad, modalidad, activo, fecha_alta, telefono, contacto, rutas(nombre), puntos_venta_resumen(pedidos, total_vendido, saldo_pendiente, ultimo_pedido, ultima_visita, inventario)").order("nombre").limit(500);
+      let q = sb.from("puntos_venta").select("id, nombre, ciudad, modalidad, activo, fecha_alta, telefono, contacto, rutas(nombre)").order("nombre").limit(500);
       if (solo_activos) q = q.eq("activo", true);
       if (buscar) q = q.or(`nombre.ilike.%${buscar}%,ciudad.ilike.%${buscar}%`);
       const { data, error } = await q;
-      return error ? fail(error.message) : ok(data);
+      return error ? fail(error.message) : ok(await conResumen(sb, data, "puntos_venta_resumen", "pedidos, total_vendido, saldo_pendiente, ultimo_pedido, ultima_visita, inventario"));
     });
 
     server.registerTool("get_tareas", {

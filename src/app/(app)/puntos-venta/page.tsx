@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PageHeader, Card, LinkButton, Badge, Empty, WhatsApp, Chip, Stat } from "@/components/ui";
 import { money, fecha, diasTexto, MODALIDADES, num } from "@/lib/utils";
 import { empresa } from "@/lib/empresa";
+import { conResumen } from "@/lib/resumenes";
 
 type Resumen = { pedidos: number; total_vendido: number; saldo_pendiente: number; ultimo_pedido: string | null; ultima_visita: string | null; dias_entre_pedidos: number | null; dias_sin_pedir: number | null; inventario: number };
 type Fila = { id: string; nombre: string; contacto: string | null; telefono: string | null; modalidad: string; ruta_id: string | null; activo: boolean; rutas: { nombre: string } | null; puntos_venta_resumen: Resumen | null };
@@ -15,11 +16,11 @@ export default async function PuntosVentaPage({ searchParams }: PageProps<"/punt
   const f = typeof sp.f === "string" ? sp.f : "activos";
   const supabase = await createClient();
   const { data: rutasList } = await supabase.from("rutas").select("id, nombre").order("nombre");
-  let query = supabase.from("puntos_venta").select("id, nombre, contacto, telefono, modalidad, ruta_id, activo, rutas(nombre), puntos_venta_resumen(pedidos, total_vendido, saldo_pendiente, ultimo_pedido, ultima_visita, dias_entre_pedidos, dias_sin_pedir, inventario)").order("nombre").limit(1000);
+  let query = supabase.from("puntos_venta").select("id, nombre, contacto, telefono, modalidad, ruta_id, activo, rutas(nombre)").order("nombre").limit(1000);
   if (q) query = query.or(`nombre.ilike.%${q}%,contacto.ilike.%${q}%,telefono.ilike.%${q}%,direccion.ilike.%${q}%`);
   if (ruta) query = ruta === "sin" ? query.is("ruta_id", null) : query.eq("ruta_id", ruta);
   const { data } = await query;
-  const todas = (data ?? []) as unknown as Fila[];
+  const todas = (await conResumen(supabase, data as unknown as Fila[], "puntos_venta_resumen", "pedidos, total_vendido, saldo_pendiente, ultimo_pedido, ultima_visita, dias_entre_pedidos, dias_sin_pedir, inventario")) as Fila[];
 
   let filas = todas;
   if (f === "activos") filas = filas.filter((p) => p.activo);

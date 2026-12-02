@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { conResumen } from "@/lib/resumenes";
 import { PageHeader, Card, Badge, Empty, LinkButton } from "@/components/ui";
 import { fecha } from "@/lib/utils";
 import { DIAS } from "@/lib/utils";
@@ -10,11 +11,11 @@ export default async function RutasPage() {
   const supabase = await createClient();
   const hoyDia = new Date().getDay();
   const [{ data: rutas }, { data: miembros }] = await Promise.all([
-    supabase.from("rutas").select("*, rutas_resumen(tiendas, visitadas_hoy, ultima_salida)").order("dia_semana", { nullsFirst: false }).order("nombre"),
+    supabase.from("rutas").select("*").order("dia_semana", { nullsFirst: false }).order("nombre"),
     supabase.schema("public").from("membresias").select("user_id, perfiles(id, nombre, email)").eq("empresa", empresa.slug),
   ]);
   type R = NonNullable<typeof rutas>[number] & { rutas_resumen: { tiendas: number; visitadas_hoy: number; ultima_salida: string | null } | null };
-  const lista = (rutas ?? []) as unknown as R[];
+  const lista = (await conResumen(supabase, rutas, "rutas_resumen", "tiendas, visitadas_hoy, ultima_salida")) as unknown as R[];
   const perfiles = ((miembros ?? []) as unknown as { perfiles: { id: string; nombre: string | null; email: string } | null }[]).map((m) => m.perfiles!).filter(Boolean);
   const porId = new Map(perfiles.map((p) => [p.id, p]));
   const deHoy = lista.filter((r) => r.activo && r.dia_semana === hoyDia);

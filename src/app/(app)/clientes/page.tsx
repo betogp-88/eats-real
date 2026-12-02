@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { conResumen } from "@/lib/resumenes";
 import { PageHeader, Card, LinkButton, Badge, Empty, Chip, WhatsApp } from "@/components/ui";
 import { money, fecha, diasTexto, semaforo } from "@/lib/utils";
 
@@ -8,12 +9,12 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const filtro = typeof sp.f === "string" ? sp.f : "";
   const supabase = await createClient();
-  let query = supabase.from("clientes").select("id, nombre, telefono, email, clientes_resumen(pedidos, total_comprado, ultima_compra, dias_sin_comprar)").limit(300);
+  let query = supabase.from("clientes").select("id, nombre, telefono, email").limit(1000);
   if (q) query = query.or(`nombre.ilike.%${q}%,telefono.ilike.%${q.replace(/\D/g, "") || q}%,email.ilike.%${q}%`);
   const { data } = await query;
 
   type Fila = { id: string; nombre: string; telefono: string | null; email: string | null; clientes_resumen: { pedidos: number; total_comprado: number; ultima_compra: string | null; dias_sin_comprar: number | null } | null };
-  let filas = ((data ?? []) as unknown as Fila[]).map((c) => ({ ...c, r: c.clientes_resumen }));
+  let filas = ((await conResumen(supabase, data, "clientes_resumen", "pedidos, total_comprado, ultima_compra, dias_sin_comprar")) as unknown as Fila[]).map((c) => ({ ...c, r: c.clientes_resumen }));
   if (filtro === "riesgo") filas = filas.filter((c) => c.r?.dias_sin_comprar != null && c.r.dias_sin_comprar > 45);
   if (filtro === "activos") filas = filas.filter((c) => c.r?.dias_sin_comprar != null && c.r.dias_sin_comprar <= 45);
   if (filtro === "nuevos") filas = filas.filter((c) => !c.r?.pedidos);

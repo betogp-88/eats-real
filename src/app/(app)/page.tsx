@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { conResumen } from "@/lib/resumenes";
 import { PageHeader, Stat, Card, Empty, Badge, LinkButton, WhatsApp } from "@/components/ui";
 import { money, num, fecha, diasTexto, pct, CANALES } from "@/lib/utils";
 import { DIAS } from "@/lib/utils";
@@ -13,11 +14,16 @@ export default async function Home() {
     supabase.from("pedidos").select("id, canal, fecha, ref_externa, cliente_nombre").eq("estado", "pendiente").order("fecha").limit(8),
     supabase.from("existencias").select("producto_id, cantidad, ubicaciones(tipo)"),
     supabase.from("productos").select("id, nombre").eq("activo", true).order("nombre"),
-    supabase.from("clientes").select("id, nombre, telefono, clientes_resumen(dias_sin_comprar, ultima_compra, pedidos)").limit(200),
-    supabase.from("puntos_venta").select("id, nombre, telefono, puntos_venta_resumen(dias_sin_pedir, dias_entre_pedidos, ultimo_pedido)").eq("activo", true).limit(1000),
+    supabase.from("clientes").select("id, nombre, telefono").limit(1000),
+    supabase.from("puntos_venta").select("id, nombre, telefono").eq("activo", true).limit(1000),
     supabase.from("tareas").select("id, titulo, prioridad, fecha_limite").eq("asignado_a", user?.id ?? "").eq("estado", "pendiente").order("fecha_limite", { ascending: true, nullsFirst: false }).limit(6),
   ]);
-  const { data: rutasHoy } = await supabase.from("rutas").select("id, nombre, rutas_resumen(tiendas, visitadas_hoy)").eq("activo", true).eq("dia_semana", new Date().getDay());
+  const { data: rutasHoy0 } = await supabase.from("rutas").select("id, nombre").eq("activo", true).eq("dia_semana", new Date().getDay());
+  const [rutasHoy, clientesR, puntosR] = await Promise.all([
+    conResumen(supabase, rutasHoy0, "rutas_resumen", "tiendas, visitadas_hoy"),
+    conResumen(supabase, clientes, "clientes_resumen", "dias_sin_comprar, ultima_compra, pedidos"),
+    conResumen(supabase, puntos, "puntos_venta_resumen", "dias_sin_pedir, dias_entre_pedidos, ultimo_pedido"),
+  ]);
 
   const ventas = Number(r?.ventas_netas ?? 0);
   const bruta = ventas - Number(r?.costo_venta ?? 0);
@@ -27,9 +33,9 @@ export default async function Home() {
   for (const e of existencias ?? []) if ((e.ubicaciones as unknown as { tipo: string } | null)?.tipo === "almacen") stock.set(e.producto_id, (stock.get(e.producto_id) ?? 0) + e.cantidad);
 
   type C = { id: string; nombre: string; telefono: string | null; clientes_resumen: { dias_sin_comprar: number | null; ultima_compra: string | null; pedidos: number } | null };
-  const contactar = ((clientes ?? []) as unknown as C[]).filter((c) => c.clientes_resumen?.dias_sin_comprar != null && c.clientes_resumen.dias_sin_comprar > 30).sort((a, b) => b.clientes_resumen!.dias_sin_comprar! - a.clientes_resumen!.dias_sin_comprar!).slice(0, 6);
+  const contactar = (clientesR as unknown as C[]).filter((c) => c.clientes_resumen?.dias_sin_comprar != null && c.clientes_resumen.dias_sin_comprar > 30).sort((a, b) => b.clientes_resumen!.dias_sin_comprar! - a.clientes_resumen!.dias_sin_comprar!).slice(0, 6);
   type P = { id: string; nombre: string; telefono: string | null; puntos_venta_resumen: { dias_sin_pedir: number | null; dias_entre_pedidos: number | null; ultimo_pedido: string | null } | null };
-  const visitarTodos = ((puntos ?? []) as unknown as P[]).filter((p) => { const s = p.puntos_venta_resumen; return s?.dias_entre_pedidos != null && s.dias_sin_pedir != null && s.dias_sin_pedir > s.dias_entre_pedidos; }).sort((a, b) => (b.puntos_venta_resumen!.dias_sin_pedir ?? 0) - (a.puntos_venta_resumen!.dias_sin_pedir ?? 0));
+  const visitarTodos = (puntosR as unknown as P[]).filter((p) => { const s = p.puntos_venta_resumen; return s?.dias_entre_pedidos != null && s.dias_sin_pedir != null && s.dias_sin_pedir > s.dias_entre_pedidos; }).sort((a, b) => (b.puntos_venta_resumen!.dias_sin_pedir ?? 0) - (a.puntos_venta_resumen!.dias_sin_pedir ?? 0));
   const visitar = visitarTodos.slice(0, 8);
 
   return (
@@ -46,7 +52,7 @@ export default async function Home() {
         <div className="mb-4 rounded-xl border border-brand bg-brand-light/10 p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-semibold text-brand">Ruta de hoy, {DIAS[new Date().getDay()].toLowerCase()}</p>
-            <p className="text-sm text-ink-soft">{(rutasHoy ?? []).map((r) => { const s = r.rutas_resumen as unknown as { tiendas: number; visitadas_hoy: number } | null; return `${r.nombre}: ${s?.visitadas_hoy ?? 0} de ${s?.tiendas ?? 0} tiendas visitadas`; }).join(" · ")}</p>
+            <p className="text-sm text-ink-soft">{rutasHoy.map((r) => { const s = (r as typeof r & { rutas_resumen: unknown }).rutas_resumen as unknown as { tiendas: number; visitadas_hoy: number } | null; return `${r.nombre}: ${s?.visitadas_hoy ?? 0} de ${s?.tiendas ?? 0} tiendas visitadas`; }).join(" · ")}</p>
           </div>
           <div className="flex gap-2">{(rutasHoy ?? []).map((r) => <LinkButton key={r.id} href={`/rutas/${r.id}`} variant="accent">Abrir {r.nombre}</LinkButton>)}</div>
         </div>
