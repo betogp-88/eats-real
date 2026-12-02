@@ -27,7 +27,7 @@ export type Resumen = {
 export async function resumenDelMes(supabase: SB, mes: string): Promise<Resumen> {
   const ini = mesInicio(mes), fin = mesFin(mes);
   const ant = mesAnterior(mes);
-  const [{ data: r }, { data: rAnt }, { data: metas }, { data: ind }, { data: ventas }, { data: pedidos }, { data: productos }] = await Promise.all([
+  const [{ data: r }, { data: rAnt }, { data: metas }, { data: ind }, { data: ventas }, { data: pedidos }, { data: productos }, { count: pedidosAnt }] = await Promise.all([
     supabase.from("resultados_mensuales").select("*").eq("mes", ini).maybeSingle(),
     supabase.from("resultados_mensuales").select("*").eq("mes", mesInicio(ant)).maybeSingle(),
     supabase.from("metas_mensuales").select("canal, monto").eq("mes", ini),
@@ -35,6 +35,7 @@ export async function resumenDelMes(supabase: SB, mes: string): Promise<Resumen>
     supabase.from("ventas_detalle").select("canal, producto_id, cantidad, venta").gte("fecha", ini).lte("fecha", fin),
     supabase.from("pedidos").select("id, cliente_id, fecha, descuento, envio_cobrado, pedido_lineas(cantidad, precio_unitario)").gte("fecha", ini).lte("fecha", fin).neq("estado", "cancelado"),
     supabase.from("productos").select("id, categoria"),
+    supabase.from("pedidos").select("id", { count: "exact", head: true }).gte("fecha", mesInicio(ant)).lte("fecha", mesFin(ant)).neq("estado", "cancelado"),
   ]);
   const metaDe = Object.fromEntries((metas ?? []).map((m) => [m.canal, Number(m.monto)]));
   const categoria = new Map((productos ?? []).map((p) => [p.id, p.categoria as string]));
@@ -77,7 +78,7 @@ export async function resumenDelMes(supabase: SB, mes: string): Promise<Resumen>
     gastos: g, marketing: mk, comisiones: com, costo_envio: env,
     por_canal, pedidos: nPedidos, unidades, ticket_promedio: nPedidos ? totalPedidos / nPedidos : 0,
     clientes_nuevos: ids.length - recurrentes, clientes_recurrentes: recurrentes, recompra_pct: ids.length ? recurrentes / ids.length : 0,
-    mes_anterior: { ventas_netas: Number(rAnt?.ventas_netas ?? 0), pedidos: 0, margen_bruto: Number(rAnt?.ventas_netas) > 0 ? (Number(rAnt?.ventas_netas) - Number(rAnt?.costo_venta)) / Number(rAnt?.ventas_netas) : 0, utilidad_operativa: Number(rAnt?.ventas_netas ?? 0) - Number(rAnt?.costo_venta ?? 0) - Number(rAnt?.comisiones ?? 0) - Number(rAnt?.costo_envio ?? 0) - Number(rAnt?.marketing ?? 0) - Number(rAnt?.gastos ?? 0) },
+    mes_anterior: { ventas_netas: Number(rAnt?.ventas_netas ?? 0), pedidos: pedidosAnt ?? 0, margen_bruto: Number(rAnt?.ventas_netas) > 0 ? (Number(rAnt?.ventas_netas) - Number(rAnt?.costo_venta)) / Number(rAnt?.ventas_netas) : 0, utilidad_operativa: Number(rAnt?.ventas_netas ?? 0) - Number(rAnt?.costo_venta ?? 0) - Number(rAnt?.comisiones ?? 0) - Number(rAnt?.costo_envio ?? 0) - Number(rAnt?.marketing ?? 0) - Number(rAnt?.gastos ?? 0) },
     metas_indicadores,
   };
 }
