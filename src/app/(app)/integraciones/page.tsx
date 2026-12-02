@@ -17,7 +17,7 @@ export default async function IntegracionesPage() {
     supabase.schema("public").from("membresias").select("user_id, perfiles(nombre, email)").eq("empresa", empresa.slug),
   ]);
   const nombre = new Map((miembros ?? []).map((m) => [m.user_id, nombreDe(m.perfiles as unknown as { nombre: string | null; email: string } | null)]));
-  const shopifyListo = !!process.env.SHOPIFY_SHOP && !!process.env.SHOPIFY_ADMIN_TOKEN;
+  const shopifyListo = !!process.env.SHOPIFY_SHOP && (!!process.env.SHOPIFY_ADMIN_TOKEN || (!!process.env.SHOPIFY_CLIENT_ID && !!process.env.SHOPIFY_CLIENT_SECRET));
   const servicioListo = !!process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   return (
@@ -53,10 +53,10 @@ export default async function IntegracionesPage() {
               </>
             ) : (
               <ol className="list-decimal pl-5 text-sm text-ink-soft space-y-1.5">
-                <li>En Shopify: <strong>Configuración → Apps y canales de venta → Desarrollar apps → Crear app</strong>.</li>
-                <li>Permisos (Admin API): <code>read_orders</code>, <code>read_customers</code>, <code>read_products</code>, <code>read_checkouts</code>.</li>
-                <li>Instala la app y copia el <strong>token de acceso de la Admin API</strong> (empieza con <code>shpat_</code>).</li>
-                <li>En Vercel, variables del proyecto: <code>SHOPIFY_SHOP</code> = <code>tutienda.myshopify.com</code> y <code>SHOPIFY_ADMIN_TOKEN</code> = el token. Redeploy.</li>
+                <li>En <strong>dev.shopify.com → Apps → Crear una app</strong>: nombre «Eats Real Admin», desmarca «Incrustar app», alcances <code>read_orders,read_customers,read_products,read_checkouts</code>. Crea la app y publica la versión.</li>
+                <li>Instálala en la tienda (pestaña <strong>Tiendas</strong> de la app) y copia el <strong>Client ID</strong> y el <strong>Client secret</strong> de su configuración.</li>
+                <li>En Vercel, variables del proyecto: <code>SHOPIFY_SHOP</code> = <code>tutienda.myshopify.com</code>, <code>SHOPIFY_CLIENT_ID</code> y <code>SHOPIFY_CLIENT_SECRET</code> (secreto). Redeploy.</li>
+                <li>Tiendas con el esquema anterior (Configuración → Apps → Desarrollar apps) pueden usar en su lugar <code>SHOPIFY_ADMIN_TOKEN</code> = token <code>shpat_…</code>.</li>
                 <li>Revisa que cada producto tenga su «SKU en Shopify» en el catálogo.</li>
               </ol>
             )}

@@ -47,7 +47,7 @@ Para que cada push despliegue solo aunque el commit no sea de un miembro del equ
 
 ## Conector de Claude y Shopify
 
-Variables de servidor en Vercel (sin `NEXT_PUBLIC_`): `SUPABASE_SERVICE_ROLE_KEY` (obligatoria para el conector y la sincronización), `CRON_SECRET` (cron de Vercel), `SHOPIFY_SHOP` y `SHOPIFY_ADMIN_TOKEN` (opcionales). En la app, **Configuración → Integraciones** crea tokens del conector y muestra cómo agregarlo en Claude; la URL del conector es `https://<tu-app>/api/mcp/<token>`. Herramientas disponibles: `get_resumen`, `get_metas`, `get_productos`, `get_puntos_venta`, `get_tareas`, `get_notas`, `get_pedidos`, `set_meta`, `registrar_ventas`, `registrar_costo`, `registrar_gasto`, `registrar_marketing`, `registrar_web`, `upsert_punto_venta`, `crear_tarea`, `actualizar_tarea`, `agregar_nota`.
+Variables de servidor en Vercel (sin `NEXT_PUBLIC_`): `SUPABASE_SERVICE_ROLE_KEY` (obligatoria para el conector y la sincronización), `CRON_SECRET` (cron de Vercel), `SHOPIFY_SHOP` más `SHOPIFY_CLIENT_ID`/`SHOPIFY_CLIENT_SECRET` (app del Dev Dashboard) o `SHOPIFY_ADMIN_TOKEN` (token fijo), opcionales. En la app, **Configuración → Integraciones** crea tokens del conector y muestra cómo agregarlo en Claude; la URL del conector es `https://<tu-app>/api/mcp/<token>`. Herramientas disponibles: `get_resumen`, `get_metas`, `get_productos`, `get_puntos_venta`, `get_tareas`, `get_notas`, `get_pedidos`, `set_meta`, `registrar_ventas`, `registrar_costo`, `registrar_gasto`, `registrar_marketing`, `registrar_web`, `upsert_punto_venta`, `crear_tarea`, `actualizar_tarea`, `agregar_nota`.
 
 ## Varias empresas (Maix, etc.)
 

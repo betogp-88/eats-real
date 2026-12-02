@@ -3,9 +3,32 @@ import { sugerirDespacho, asignacionesDe } from "@/lib/fifo";
 
 const API = "2025-01";
 
+function tienda() {
+  const shop = (process.env.SHOPIFY_SHOP ?? "").trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  if (!shop) throw new Error("Falta SHOPIFY_SHOP (tutienda.myshopify.com).");
+  return shop;
+}
+
+// Token de acceso: fijo (apps antiguas, shpat_...) o temporal vía client credentials (apps del Dev Dashboard, dura 24 h).
+let cacheToken: { valor: string; expira: number } | null = null;
+async function tokenAcceso(shop: string): Promise<string> {
+  const fijo = (process.env.SHOPIFY_ADMIN_TOKEN ?? "").trim();
+  if (fijo) return fijo;
+  const id = (process.env.SHOPIFY_CLIENT_ID ?? "").trim(), secreto = (process.env.SHOPIFY_CLIENT_SECRET ?? "").trim();
+  if (!id || !secreto) throw new Error("Faltan credenciales de Shopify: SHOPIFY_ADMIN_TOKEN, o bien SHOPIFY_CLIENT_ID y SHOPIFY_CLIENT_SECRET.");
+  if (cacheToken && cacheToken.expira > Date.now() + 60_000) return cacheToken.valor;
+  const res = await fetch(`https://${shop}/admin/oauth/access_token`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ client_id: id, client_secret: secreto, grant_type: "client_credentials" }),
+  });
+  if (!res.ok) throw new Error(`Shopify no entregó token (${res.status}): ${(await res.text()).slice(0, 200)}. Revisa que la app esté instalada en la tienda y las credenciales sean correctas.`);
+  const json = (await res.json()) as { access_token: string; expires_in?: number };
+  cacheToken = { valor: json.access_token, expira: Date.now() + (json.expires_in ?? 86_000) * 1000 };
+  return cacheToken.valor;
+}
+
 async function gql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
-  const shop = (process.env.SHOPIFY_SHOP ?? "").trim(), token = (process.env.SHOPIFY_ADMIN_TOKEN ?? "").trim();
-  if (!shop || !token) throw new Error("Faltan SHOPIFY_SHOP y SHOPIFY_ADMIN_TOKEN.");
+  const shop = tienda(), token = await tokenAcceso(shop);
   const res = await fetch(`https://${shop}/admin/api/${API}/graphql.json`, { method: "POST", headers: { "content-type": "application/json", "X-Shopify-Access-Token": token }, body: JSON.stringify({ query, variables }) });
   if (!res.ok) throw new Error(`Shopify respondió ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const json = await res.json();
