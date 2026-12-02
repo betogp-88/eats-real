@@ -1,5 +1,7 @@
 "use server";
 
+import { sinPermiso } from "@/lib/sesion";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -23,6 +25,7 @@ function productoDe(fd: FormData) {
 }
 
 export async function crearProducto(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("productos"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const p = productoDe(fd);
   if (!p.sku || !p.nombre) return { error: "SKU y nombre son obligatorios." };
@@ -33,6 +36,7 @@ export async function crearProducto(_p: Result, fd: FormData): Promise<Result> {
 }
 
 export async function actualizarProducto(id: string, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("productos"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const p = productoDe(fd);
   if (!p.sku || !p.nombre) return { error: "SKU y nombre son obligatorios." };
@@ -43,6 +47,7 @@ export async function actualizarProducto(id: string, _p: Result, fd: FormData): 
 }
 
 export async function crearUbicacion(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("productos"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const nombre = String(fd.get("nombre") ?? "").trim();
   if (!nombre) return { error: "El nombre es obligatorio." };
@@ -53,6 +58,7 @@ export async function crearUbicacion(_p: Result, fd: FormData): Promise<Result> 
 }
 
 export async function toggleUbicacion(id: string, activo: boolean): Promise<Result> {
+  const sinAcceso = await sinPermiso("productos"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("ubicaciones").update({ activo }).eq("id", id);
   if (error) return { error: error.message };
@@ -62,6 +68,7 @@ export async function toggleUbicacion(id: string, activo: boolean): Promise<Resu
 
 /** Crea o actualiza un paquete de Shopify y su composición (vacía = surtido parejo). */
 export async function guardarPaquete(id: string | null, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("productos"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const datos = {
     nombre: String(fd.get("nombre") ?? "").trim(),

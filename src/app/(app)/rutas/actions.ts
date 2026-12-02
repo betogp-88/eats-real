@@ -1,5 +1,7 @@
 "use server";
 
+import { sinPermiso } from "@/lib/sesion";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -19,6 +21,7 @@ function rutaDe(fd: FormData) {
 }
 
 export async function crearRuta(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("rutas"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const r = rutaDe(fd);
   if (!r.nombre) return { error: "El nombre es obligatorio." };
@@ -29,6 +32,7 @@ export async function crearRuta(_p: Result, fd: FormData): Promise<Result> {
 }
 
 export async function actualizarRuta(id: string, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("rutas"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const r = rutaDe(fd);
   if (!r.nombre) return { error: "El nombre es obligatorio." };
@@ -39,6 +43,7 @@ export async function actualizarRuta(id: string, _p: Result, fd: FormData): Prom
 }
 
 export async function toggleRuta(id: string, activo: boolean): Promise<Result> {
+  const sinAcceso = await sinPermiso("rutas"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("rutas").update({ activo }).eq("id", id);
   if (error) return { error: error.message };
@@ -48,6 +53,7 @@ export async function toggleRuta(id: string, activo: boolean): Promise<Result> {
 
 /** Guarda el orden de visita: fd trae orden[<pv_id>] = n */
 export async function guardarOrden(id: string, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("rutas"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const cambios: { id: string; orden: number }[] = [];
   for (const [k, v] of fd.entries()) {
@@ -64,6 +70,7 @@ export async function guardarOrden(id: string, _p: Result, fd: FormData): Promis
 
 /** Mueve tiendas a esta ruta: fd trae pv_ids (varios) */
 export async function asignarTiendas(id: string, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("rutas"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const ids = fd.getAll("pv_ids").map(String).filter(Boolean);
   if (!ids.length) return { error: "Selecciona al menos una tienda." };
@@ -74,6 +81,7 @@ export async function asignarTiendas(id: string, _p: Result, fd: FormData): Prom
 }
 
 export async function quitarDeRuta(rutaId: string, pvId: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("rutas"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("puntos_venta").update({ ruta_id: null, orden: null }).eq("id", pvId);
   if (error) return { error: error.message };

@@ -1,5 +1,7 @@
 "use server";
 
+import { sinPermiso } from "@/lib/sesion";
+
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { Result } from "@/components/ui/client";
@@ -13,6 +15,7 @@ async function usuarioActual() {
 }
 
 export async function crearTarea(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("tareas"); if (sinAcceso) return { error: sinAcceso };
   const { supabase, user } = await usuarioActual();
   if (!user) return { error: "Sesión no válida." };
   const titulo = String(fd.get("titulo") ?? "").trim();
@@ -31,6 +34,7 @@ export async function crearTarea(_p: Result, fd: FormData): Promise<Result> {
 }
 
 export async function actualizarTarea(id: string, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("tareas"); if (sinAcceso) return { error: sinAcceso };
   const { supabase } = await usuarioActual();
   const titulo = String(fd.get("titulo") ?? "").trim();
   if (!titulo) return { error: "Escribe el título de la tarea." };
@@ -47,6 +51,7 @@ export async function actualizarTarea(id: string, _p: Result, fd: FormData): Pro
 }
 
 export async function marcarTarea(id: string, hecha: boolean): Promise<Result> {
+  const sinAcceso = await sinPermiso("tareas"); if (sinAcceso) return { error: sinAcceso };
   const { supabase } = await usuarioActual();
   const { error } = await supabase.from("tareas").update({ estado: hecha ? "hecha" : "pendiente", completada_en: hecha ? new Date().toISOString() : null }).eq("id", id);
   if (error) return { error: error.message };
@@ -55,6 +60,7 @@ export async function marcarTarea(id: string, hecha: boolean): Promise<Result> {
 }
 
 export async function eliminarTarea(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("tareas"); if (sinAcceso) return { error: sinAcceso };
   const { supabase } = await usuarioActual();
   const { error } = await supabase.from("tareas").delete().eq("id", id);
   if (error) return { error: error.message };

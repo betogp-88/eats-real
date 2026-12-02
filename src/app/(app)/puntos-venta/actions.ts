@@ -1,5 +1,7 @@
 "use server";
 
+import { sinPermiso } from "@/lib/sesion";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -23,6 +25,7 @@ function datosDe(fd: FormData) {
 }
 
 export async function crearPuntoVenta(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("puntos_venta"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const d = datosDe(fd);
   if (!d.nombre) return { error: "El nombre es obligatorio." };
@@ -35,6 +38,7 @@ export async function crearPuntoVenta(_p: Result, fd: FormData): Promise<Result>
 }
 
 export async function actualizarPuntoVenta(id: string, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("puntos_venta"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const d = datosDe(fd);
   if (!d.nombre) return { error: "El nombre es obligatorio." };
@@ -54,6 +58,7 @@ export async function actualizarPuntoVenta(id: string, _p: Result, fd: FormData)
 }
 
 export async function toggleActivoPuntoVenta(id: string, activo: boolean): Promise<Result> {
+  const sinAcceso = await sinPermiso("puntos_venta"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("puntos_venta").update({ activo }).eq("id", id);
   if (error) return { error: error.message };
@@ -63,6 +68,7 @@ export async function toggleActivoPuntoVenta(id: string, activo: boolean): Promi
 }
 
 export async function importarPuntosVenta(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("puntos_venta"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const file = fd.get("archivo");
   if (!(file instanceof File) || file.size === 0) return { error: "Selecciona el archivo." };

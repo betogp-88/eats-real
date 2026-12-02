@@ -17,7 +17,7 @@ async function autenticar(token: string) {
   if (!t.activo) return { fallo: "Token revocado: crea uno nuevo en Integraciones.", status: 401 } as Fallo;
   const { data: m, error: e2 } = await publico.from("membresias").select("rol, perfiles(nombre, email)").eq("user_id", t.user_id).eq("empresa", empresa.slug).maybeSingle();
   if (e2) return { fallo: `No se pudo leer membresías (${e2.message}).`, status: 500 } as Fallo;
-  if (!m || m.rol !== "admin") return { fallo: `El dueño del token no es administrador de ${empresa.nombre}.`, status: 403 } as Fallo;
+  if (!m || !["maestro", "socio", "admin"].includes(m.rol)) return { fallo: `El dueño del token no es administrador maestro ni socio de ${empresa.nombre}.`, status: 403 } as Fallo;
   await supabase.from("api_tokens").update({ ultimo_uso: new Date().toISOString() }).eq("id", t.id);
   const p = m.perfiles as unknown as { nombre: string | null; email: string } | null;
   return { supabase, publico, userId: t.user_id as string, userNombre: p?.nombre || p?.email?.split("@")[0] || "usuario" };

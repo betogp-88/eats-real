@@ -1,5 +1,7 @@
 "use server";
 
+import { sinPermiso } from "@/lib/sesion";
+
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { Result } from "@/components/ui/client";
@@ -7,6 +9,7 @@ import type { Result } from "@/components/ui/client";
 function revalidar() { ["/resumen", "/resumen/configuracion", "/consejo", "/"].forEach((p) => revalidatePath(p)); }
 
 export async function agregarNota(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("dashboard"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const texto = String(fd.get("texto") ?? "").trim();
@@ -19,6 +22,7 @@ export async function agregarNota(_p: Result, fd: FormData): Promise<Result> {
 }
 
 export async function eliminarNota(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("dashboard"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("notas").delete().eq("id", id);
   if (error) return { error: error.message };
@@ -27,6 +31,7 @@ export async function eliminarNota(id: string): Promise<Result> {
 }
 
 export async function guardarWebDiario(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("dashboard"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const fecha = String(fd.get("fecha") ?? "");
   if (!fecha) return { error: "Indica la fecha." };
@@ -39,6 +44,7 @@ export async function guardarWebDiario(_p: Result, fd: FormData): Promise<Result
 
 /** Guarda la escalera: fd trae meta[<YYYY-MM>][<canal>] */
 export async function guardarMetasMensuales(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("dashboard"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const filas: { mes: string; canal: string; monto: number }[] = [];
   const borrar: { mes: string; canal: string }[] = [];
@@ -55,6 +61,7 @@ export async function guardarMetasMensuales(_p: Result, fd: FormData): Promise<R
 }
 
 export async function guardarIndicadores(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("dashboard"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const filas = ["margen_bruto_pct", "margen_neto_pct", "puntos_venta_activos", "ticket_promedio", "recompra_pct"].map((clave) => ({ clave, valor: Number(fd.get(clave) ?? 0) || 0 })).filter((f) => f.valor > 0);
   const { error } = await supabase.from("metas_indicadores").upsert(filas, { onConflict: "clave" });
@@ -64,6 +71,7 @@ export async function guardarIndicadores(_p: Result, fd: FormData): Promise<Resu
 }
 
 export async function guardarPresupuesto(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("dashboard"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const categoria = String(fd.get("categoria") ?? "").trim();
   if (!categoria) return { error: "Indica la categoría." };
@@ -74,6 +82,7 @@ export async function guardarPresupuesto(_p: Result, fd: FormData): Promise<Resu
 }
 
 export async function eliminarPresupuesto(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("dashboard"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("presupuestos").delete().eq("id", id);
   if (error) return { error: error.message };

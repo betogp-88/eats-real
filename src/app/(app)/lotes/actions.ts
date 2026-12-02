@@ -1,5 +1,7 @@
 "use server";
 
+import { sinPermiso } from "@/lib/sesion";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -27,6 +29,7 @@ function loteDe(fd: FormData) {
 }
 
 export async function crearLote(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("produccion"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const lote = {
     ...loteDe(fd),
@@ -50,6 +53,7 @@ export async function crearLote(_p: Result, fd: FormData): Promise<Result> {
 }
 
 export async function actualizarLote(id: string, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("produccion"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { data: actual } = await supabase.from("lotes").select("estado").eq("id", id).single();
   if (!actual || actual.estado === "cerrado") return { error: "El lote está cerrado y no se edita." };
@@ -66,6 +70,7 @@ export async function actualizarLote(id: string, _p: Result, fd: FormData): Prom
 }
 
 export async function recibirLote(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("produccion"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.rpc("recibir_lote", { p_lote: id });
   if (error) return { error: error.message };
@@ -74,6 +79,7 @@ export async function recibirLote(id: string): Promise<Result> {
 }
 
 export async function cerrarLote(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("produccion"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("lotes").update({ estado: "cerrado" }).eq("id", id).eq("estado", "recibido");
   if (error) return { error: error.message };
@@ -82,6 +88,7 @@ export async function cerrarLote(id: string): Promise<Result> {
 }
 
 export async function eliminarLote(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("produccion"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("lotes").delete().eq("id", id).eq("estado", "borrador");
   if (error) return { error: error.message };
@@ -91,6 +98,7 @@ export async function eliminarLote(id: string): Promise<Result> {
 
 // ---- Maquiladores ----
 export async function crearMaquilador(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("produccion"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const nombre = String(fd.get("nombre") ?? "").trim();
   if (!nombre) return { error: "El nombre es obligatorio." };
@@ -101,6 +109,7 @@ export async function crearMaquilador(_p: Result, fd: FormData): Promise<Result>
 }
 
 export async function actualizarMaquilador(id: string, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("produccion"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const nombre = String(fd.get("nombre") ?? "").trim();
   if (!nombre) return { error: "El nombre es obligatorio." };
@@ -112,6 +121,7 @@ export async function actualizarMaquilador(id: string, _p: Result, fd: FormData)
 
 /** Envío del maquilador con varios productos: crea un lote por producto con sus costos (todo o nada). */
 export async function crearRecepcion(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("produccion"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   let lineas: unknown;
   try { lineas = JSON.parse(String(fd.get("lineas") ?? "[]")); } catch { return { error: "No se pudieron leer los productos." }; }

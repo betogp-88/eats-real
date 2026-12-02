@@ -1,5 +1,7 @@
 "use server";
 
+import { sinPermiso } from "@/lib/sesion";
+
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { Result } from "@/components/ui/client";
@@ -7,6 +9,7 @@ import type { Result } from "@/components/ui/client";
 function revalidar() { ["/inventario", "/puntos-venta", "/", "/lotes"].forEach((p) => revalidatePath(p)); }
 
 export async function trasladar(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("inventario"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.rpc("trasladar_inventario", {
     p_lote: String(fd.get("lote_id")), p_origen: String(fd.get("origen_id")), p_destino: String(fd.get("destino_id")),
@@ -18,6 +21,7 @@ export async function trasladar(_p: Result, fd: FormData): Promise<Result> {
 }
 
 export async function ajustar(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("inventario"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const loteId = String(fd.get("lote_id"));
   const cantidad = Number(fd.get("cantidad"));

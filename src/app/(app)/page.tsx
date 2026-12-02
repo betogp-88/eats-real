@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { sesion } from "@/lib/sesion";
+import { puedeVer } from "@/lib/permisos";
 import { Atajos, Tecla } from "@/components/atajos";
 import { conResumen } from "@/lib/resumenes";
 import { PageHeader, Stat, Card, Empty, Badge, LinkButton, WhatsApp } from "@/components/ui";
@@ -28,6 +30,9 @@ export default async function Home() {
     conResumen(supabase, puntos, "puntos_venta_resumen", "dias_sin_pedir, dias_entre_pedidos, ultimo_pedido"),
   ]);
 
+  const { permisos } = await sesion();
+  const verUtilidad = puedeVer(permisos, "resultados") || puedeVer(permisos, "dashboard");
+  const { count: pedidosMes } = verUtilidad ? { count: 0 } : await supabase.from("pedidos").select("id", { count: "exact", head: true }).gte("fecha", mes).neq("estado", "cancelado");
   const ventas = Number(r?.ventas_netas ?? 0);
   const bruta = ventas - Number(r?.costo_venta ?? 0);
   const operativa = bruta - Number(r?.comisiones ?? 0) - Number(r?.costo_envio ?? 0) - Number(r?.marketing ?? 0) - Number(r?.gastos ?? 0);
@@ -56,8 +61,13 @@ export default async function Home() {
       <Atajos teclas={{ n: "/pedidos/nuevo", l: "/lotes/nuevo", c: "/clientes/nuevo" }} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <Stat label="Ventas del mes" value={money(ventas)} />
-        <Stat label="Utilidad bruta" value={money(bruta)} hint={`${pct(bruta, ventas)} de margen`} />
-        <Stat label="Utilidad operativa" value={money(operativa)} color={operativa < 0 ? "red" : "brand"} />
+        {verUtilidad ? <>
+          <Stat label="Utilidad bruta" value={money(bruta)} hint={`${pct(bruta, ventas)} de margen`} />
+          <Stat label="Utilidad operativa" value={money(operativa)} color={operativa < 0 ? "red" : "brand"} />
+        </> : <>
+          <Stat label="Pedidos del mes" value={String(pedidosMes ?? 0)} color="ink" />
+          <Stat label="Tareas pendientes" value={String(tareas?.length ?? 0)} hint="asignadas a ti" color="ink" />
+        </>}
         <Stat label="Por despachar" value={String(pendientes?.length ?? 0)} hint="pedidos pendientes" color="ink" />
       </div>
       {(rutasHoy ?? []).length > 0 && (

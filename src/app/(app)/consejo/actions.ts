@@ -1,5 +1,7 @@
 "use server";
 
+import { sinPermiso } from "@/lib/sesion";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -22,6 +24,7 @@ function metaDe(fd: FormData) {
   };
 }
 export async function crearMeta(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("consejo"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const m = metaDe(fd);
   if (!m.nombre || !m.anio) return { error: "Nombre y año son obligatorios." };
@@ -32,6 +35,7 @@ export async function crearMeta(_p: Result, fd: FormData): Promise<Result> {
   return { ok: "Meta creada." };
 }
 export async function actualizarMeta(id: string, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("consejo"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const m = metaDe(fd);
   if (!m.nombre) return { error: "El nombre es obligatorio." };
@@ -42,6 +46,7 @@ export async function actualizarMeta(id: string, _p: Result, fd: FormData): Prom
   return { ok: "Meta guardada." };
 }
 export async function eliminarMeta(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("consejo"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("metas").delete().eq("id", id);
   if (error) return { error: error.message };
@@ -50,6 +55,7 @@ export async function eliminarMeta(id: string): Promise<Result> {
 }
 /** Avances de metas manuales de un mes: fd trae avance[<meta_id>] */
 export async function guardarAvances(mes: string, juntaId: string | null, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("consejo"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const filas: { meta_id: string; mes: string; valor: number; nota: string | null }[] = [];
   for (const [k, v] of fd.entries()) {
@@ -65,6 +71,7 @@ export async function guardarAvances(mes: string, juntaId: string | null, _p: Re
 
 // ---- Juntas ----
 export async function prepararJunta(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("consejo"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const mes = String(fd.get("mes") ?? "");
   if (!/^\d{4}-\d{2}$/.test(mes)) return { error: "Mes inválido." };
@@ -77,6 +84,7 @@ export async function prepararJunta(_p: Result, fd: FormData): Promise<Result> {
   redirect(`/consejo/juntas/${data.id}?ok=${encodeURIComponent("Junta preparada. Llena la minuta por área.")}`);
 }
 export async function guardarMinuta(id: string, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("consejo"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const minuta: Record<string, string> = {};
   for (const a of AREAS) minuta[a.key] = String(fd.get(`minuta[${a.key}]`) ?? "").trim();
@@ -91,6 +99,7 @@ export async function guardarMinuta(id: string, _p: Result, fd: FormData): Promi
   return { ok: "Minuta guardada." };
 }
 export async function cerrarJunta(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("consejo"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("juntas").update({ estado: "cerrada", cerrada_en: new Date().toISOString() }).eq("id", id);
   if (error) return { error: error.message };
@@ -98,6 +107,7 @@ export async function cerrarJunta(id: string): Promise<Result> {
   return { ok: "Junta cerrada. Ya no se edita la minuta." };
 }
 export async function reabrirJunta(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("consejo"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("juntas").update({ estado: "borrador", cerrada_en: null }).eq("id", id);
   if (error) return { error: error.message };
@@ -105,6 +115,7 @@ export async function reabrirJunta(id: string): Promise<Result> {
   return { ok: "Junta reabierta." };
 }
 export async function eliminarJunta(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("consejo"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("juntas").delete().eq("id", id).eq("estado", "borrador");
   if (error) return { error: error.message };
@@ -114,6 +125,7 @@ export async function eliminarJunta(id: string): Promise<Result> {
 
 // ---- Compromisos ----
 export async function crearCompromiso(juntaId: string | null, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("consejo"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const descripcion = String(fd.get("descripcion") ?? "").trim();
   if (!descripcion) return { error: "Escribe el compromiso." };
@@ -126,6 +138,7 @@ export async function crearCompromiso(juntaId: string | null, _p: Result, fd: Fo
   return { ok: "Compromiso agregado." };
 }
 export async function estadoCompromiso(id: string, estado: "pendiente" | "hecho" | "cancelado", juntaId?: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("consejo"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("compromisos").update({ estado, completado_en: estado === "hecho" ? new Date().toISOString() : null }).eq("id", id);
   if (error) return { error: error.message };
@@ -133,6 +146,7 @@ export async function estadoCompromiso(id: string, estado: "pendiente" | "hecho"
   return { ok: estado === "hecho" ? "Compromiso cumplido." : estado === "cancelado" ? "Compromiso cancelado." : "Compromiso reabierto." };
 }
 export async function eliminarCompromiso(id: string, juntaId?: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("consejo"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("compromisos").delete().eq("id", id);
   if (error) return { error: error.message };

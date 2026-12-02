@@ -1,5 +1,7 @@
 "use server";
 
+import { sinPermiso } from "@/lib/sesion";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -24,6 +26,7 @@ async function despacharFifo(supabase: Awaited<ReturnType<typeof createClient>>,
 }
 
 export async function crearPedido(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("pedidos"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const productoIds = fd.getAll("producto_id").map(String);
   const cantidades = fd.getAll("cantidad").map(Number);
@@ -96,6 +99,7 @@ export async function crearPedido(_p: Result, fd: FormData): Promise<Result> {
 }
 
 export async function actualizarCargos(id: string, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("pedidos"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("pedidos").update({
     descuento: Number(fd.get("descuento") ?? 0),
@@ -110,6 +114,7 @@ export async function actualizarCargos(id: string, _p: Result, fd: FormData): Pr
 }
 
 export async function despachar(id: string, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("pedidos"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const asignaciones: Asignacion[] = [];
   for (const [k, v] of fd.entries()) {
@@ -147,6 +152,7 @@ async function registrarEnvio(supabase: Awaited<ReturnType<typeof createClient>>
 
 /** Para pedidos ya despachados: agrega la guía y/o marca el envío en Shopify. */
 export async function guardarEnvio(id: string, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("pedidos"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const aviso = await registrarEnvio(supabase, id, fd);
   revalidar(id);
@@ -154,6 +160,7 @@ export async function guardarEnvio(id: string, _p: Result, fd: FormData): Promis
 }
 
 export async function marcarPago(id: string, estado: "pagado" | "pendiente", metodo?: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("pedidos"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.rpc("marcar_pago", { p_pedido: id, p_estado: estado, p_metodo: metodo ?? null });
   if (error) return { error: error.message };
@@ -162,6 +169,7 @@ export async function marcarPago(id: string, estado: "pagado" | "pendiente", met
 }
 
 export async function cancelarPedido(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("pedidos"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.rpc("cancelar_pedido", { p_pedido: id });
   if (error) return { error: error.message };
@@ -170,6 +178,7 @@ export async function cancelarPedido(id: string): Promise<Result> {
 }
 
 export async function eliminarPedido(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("pedidos"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("pedidos").delete().eq("id", id).eq("estado", "pendiente");
   if (error) return { error: error.message };
@@ -178,6 +187,7 @@ export async function eliminarPedido(id: string): Promise<Result> {
 }
 
 export async function importarAmazon(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("pedidos"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const file = fd.get("archivo");
   if (!(file instanceof File) || file.size === 0) return { error: "Selecciona el archivo del reporte." };

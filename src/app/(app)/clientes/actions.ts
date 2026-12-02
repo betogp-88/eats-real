@@ -1,5 +1,7 @@
 "use server";
 
+import { sinPermiso } from "@/lib/sesion";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -33,6 +35,7 @@ function clienteDe(fd: FormData) {
 }
 
 export async function crearCliente(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("clientes"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const c = clienteDe(fd);
   if (!c.nombre) return { error: "El nombre es obligatorio." };
@@ -43,6 +46,7 @@ export async function crearCliente(_p: Result, fd: FormData): Promise<Result> {
 }
 
 export async function actualizarCliente(id: string, _p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("clientes"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const c = clienteDe(fd);
   if (!c.nombre) return { error: "El nombre es obligatorio." };
@@ -54,6 +58,7 @@ export async function actualizarCliente(id: string, _p: Result, fd: FormData): P
 }
 
 export async function eliminarCliente(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("clientes"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { count } = await supabase.from("pedidos").select("id", { count: "exact", head: true }).eq("cliente_id", id);
   if (count) return { error: `Tiene ${count} pedidos; no se puede eliminar.` };

@@ -207,9 +207,22 @@ export function crearHandlerMcp(ctx: Contexto) {
     });
 
     server.registerTool("registrar_gasto", {
-      title: "Registrar gasto", description: "Gasto operativo (renta, nómina, software, envíos, comisiones, contabilidad, otros).",
-      inputSchema: z.object({ fecha: z.string(), categoria: z.string(), monto: z.number().positive(), proveedor: z.string().optional(), nota: z.string().optional() }),
-    }, async (a) => { const { error } = await sb.from("gastos").insert({ fecha: a.fecha, categoria: a.categoria, monto: a.monto, proveedor: a.proveedor ?? null, nota: a.nota ?? null }); return error ? fail(error.message) : ok("Gasto registrado."); });
+      title: "Registrar gasto", description: "Gasto operativo. categoria y subcategoria por nombre (las de Gastos → Categorías; si no existe la categoría se crea). El proveedor se liga si ya existe.",
+      inputSchema: z.object({ fecha: z.string(), categoria: z.string(), subcategoria: z.string().optional(), monto: z.number().positive(), proveedor: z.string().optional(), metodo_pago: z.string().optional(), nota: z.string().optional() }),
+    }, async (a) => {
+      // Liga categoría, subcategoría y proveedor por nombre (sin la migración 0014 se guarda solo el texto)
+      let categoria_id: string | null = null, subcategoria_id: string | null = null, proveedor_id: string | null = null;
+      const { data: cat, error: eCat } = await sb.from("gasto_categorias").select("id, nombre").is("padre_id", null).ilike("nombre", a.categoria).maybeSingle();
+      if (!eCat) {
+        categoria_id = cat?.id ?? (await sb.from("gasto_categorias").insert({ nombre: a.categoria, orden: 50 }).select("id").single()).data?.id ?? null;
+        if (categoria_id && a.subcategoria) subcategoria_id = (await sb.from("gasto_categorias").select("id").eq("padre_id", categoria_id).ilike("nombre", a.subcategoria).maybeSingle()).data?.id ?? null;
+        if (a.proveedor) proveedor_id = (await sb.from("proveedores").select("id").ilike("nombre", a.proveedor).maybeSingle()).data?.id ?? null;
+      }
+      const fila = { fecha: a.fecha, categoria: cat?.nombre ?? a.categoria, monto: a.monto, proveedor: a.proveedor ?? null, nota: a.nota ?? null,
+        ...(eCat ? {} : { categoria_id, subcategoria_id, proveedor_id, metodo_pago: a.metodo_pago ?? null }) };
+      const { error } = await sb.from("gastos").insert(fila);
+      return error ? fail(error.message) : ok("Gasto registrado.");
+    });
 
     server.registerTool("registrar_marketing", {
       title: "Registrar inversión en marketing", description: "Gasto de pauta por canal (Meta, Google, TikTok, Amazon Ads, Community manager, Influencers…) en un periodo.",

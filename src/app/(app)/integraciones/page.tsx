@@ -6,6 +6,7 @@ import { fecha, nombreDe } from "@/lib/utils";
 import { empresa } from "@/lib/empresa";
 import { TokenForm, SincronizarForm, PublicarInventarioForm, ReiniciarForm } from "./forms";
 import { escrituraShopifyActiva } from "@/lib/ajustes";
+import { sesion } from "@/lib/sesion";
 import { revocarToken, cambiarEscrituraShopify } from "./actions";
 
 export const maxDuration = 60;
@@ -23,6 +24,7 @@ export default async function IntegracionesPage() {
   const shopifyListo = !!process.env.SHOPIFY_SHOP && (!!process.env.SHOPIFY_ADMIN_TOKEN || (!!process.env.SHOPIFY_CLIENT_ID && !!process.env.SHOPIFY_CLIENT_SECRET));
   const servicioListo = !!process.env.SUPABASE_SERVICE_ROLE_KEY;
   const escritura = servicioListo && (await escrituraShopifyActiva());
+  const { rol } = await sesion();
 
   return (
     <>
@@ -71,7 +73,7 @@ export default async function IntegracionesPage() {
           </Card>
         </div>
       </div>
-      <Card title="Modo pruebas" className="mb-5" actions={<Badge color={escritura ? "green" : "orange"}>{escritura ? "Escribe en Shopify" : "Solo lee de Shopify"}</Badge>}>
+      {rol === "maestro" && <Card title="Modo pruebas" className="mb-5" actions={<Badge color={escritura ? "green" : "orange"}>{escritura ? "Escribe en Shopify" : "Solo lee de Shopify"}</Badge>}>
         <div className="grid lg:grid-cols-2 gap-6">
           <div>
             <p className="font-semibold text-sm mb-1">1. Cambios hacia Shopify</p>
@@ -87,7 +89,7 @@ export default async function IntegracionesPage() {
             <ReiniciarForm />
           </div>
         </div>
-      </Card>
+      </Card>}
       <Card title="Bitácora de sincronizaciones" padded={false}>
         {!logs?.length ? <Empty>Sin sincronizaciones todavía.</Empty> : (
           <table><thead><tr><th>Fecha</th><th>Fuente</th><th>Resultado</th></tr></thead>

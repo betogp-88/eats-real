@@ -1,11 +1,14 @@
 "use server";
 
+import { sinPermiso } from "@/lib/sesion";
+
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { Result } from "@/components/ui/client";
 import { CLAVES_EMPRESA } from "@/lib/legal";
 
 export async function crearDocumento(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("legal"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const titulo = String(fd.get("titulo") ?? "").trim();
@@ -28,6 +31,7 @@ export async function crearDocumento(_p: Result, fd: FormData): Promise<Result> 
 }
 
 export async function eliminarDocumento(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("legal"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { data: d } = await supabase.from("documentos_legales").select("archivo").eq("id", id).single();
   if (d?.archivo) await supabase.storage.from("legal").remove([d.archivo]);
@@ -39,6 +43,7 @@ export async function eliminarDocumento(id: string): Promise<Result> {
 
 
 export async function guardarDatosEmpresa(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("legal"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const filas = CLAVES_EMPRESA.map(([clave]) => ({ clave, valor: String(fd.get(clave) ?? "").trim() || null, actualizado_en: new Date().toISOString() }));
   const { error } = await supabase.from("datos_empresa").upsert(filas, { onConflict: "clave" });
@@ -48,6 +53,7 @@ export async function guardarDatosEmpresa(_p: Result, fd: FormData): Promise<Res
 }
 
 export async function crearCuenta(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("legal"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const banco = String(fd.get("banco") ?? "").trim();
   if (!banco) return { error: "Indica el banco." };
@@ -61,6 +67,7 @@ export async function crearCuenta(_p: Result, fd: FormData): Promise<Result> {
 }
 
 export async function eliminarCuenta(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("legal"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("cuentas_bancarias").delete().eq("id", id);
   if (error) return { error: error.message };

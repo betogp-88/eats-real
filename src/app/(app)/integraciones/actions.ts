@@ -1,5 +1,7 @@
 "use server";
 
+import { sinPermiso, soloMaestro } from "@/lib/sesion";
+
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { generarToken, hashToken } from "@/lib/tokens";
@@ -7,6 +9,7 @@ import { sincronizarShopify, publicarInventarioShopify } from "@/lib/shopify";
 import type { Result } from "@/components/ui/client";
 
 export async function crearToken(_p: Result, fd: FormData): Promise<Result & { token?: string }> {
+  const sinAcceso = await sinPermiso("integraciones"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Sesión no válida." };
@@ -19,6 +22,7 @@ export async function crearToken(_p: Result, fd: FormData): Promise<Result & { t
 }
 
 export async function revocarToken(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("integraciones"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("api_tokens").update({ activo: false }).eq("id", id);
   if (error) return { error: error.message };
@@ -27,6 +31,7 @@ export async function revocarToken(id: string): Promise<Result> {
 }
 
 export async function sincronizarAhora(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("integraciones"); if (sinAcceso) return { error: sinAcceso };
   const dias = [7, 15, 30].includes(Number(fd.get("dias"))) ? Number(fd.get("dias")) : 7;
   try {
     const r = await sincronizarShopify(dias);
@@ -38,6 +43,7 @@ export async function sincronizarAhora(_p: Result, fd: FormData): Promise<Result
 }
 
 export async function publicarInventario(): Promise<Result> {
+  const sinAcceso = await sinPermiso("integraciones"); if (sinAcceso) return { error: sinAcceso };
   const r = await publicarInventarioShopify();
   const resumen = `${r.actualizados} productos actualizados en Shopify, ${r.sinCambio} sin cambio`;
   const { createAdminClient } = await import("@/lib/supabase/admin");
@@ -47,6 +53,7 @@ export async function publicarInventario(): Promise<Result> {
 }
 
 export async function cambiarEscrituraShopify(activa: boolean): Promise<Result> {
+  const sinAcceso = await soloMaestro(); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { error } = await supabase.from("ajustes").upsert({ clave: "shopify_escritura", valor: activa, actualizado_en: new Date().toISOString() });
   if (error) return { error: error.message.includes("ajustes") ? "Falta correr la migración 0013_pruebas.sql en Supabase." : error.message };
@@ -58,6 +65,7 @@ const GRUPOS = ["clientes", "puntos_venta", "maquiladores", "direccion"];
 
 /** Borra los datos de prueba. Siempre la operación; los grupos marcados además. Pide escribir BORRAR. */
 export async function reiniciarDatos(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await soloMaestro(); if (sinAcceso) return { error: sinAcceso };
   if (String(fd.get("confirmacion") ?? "").trim().toUpperCase() !== "BORRAR") return { error: "Escribe BORRAR para confirmar." };
   const grupos = GRUPOS.filter((g) => fd.get(g) === "on");
   const supabase = await createClient();

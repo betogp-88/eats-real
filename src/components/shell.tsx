@@ -3,42 +3,44 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
-import { Menu, X, LayoutDashboard, CheckSquare, Factory, Warehouse, ShoppingCart, Receipt, BarChart3, Users, Store, Settings, Route, UserCog, Landmark, Scale, Gauge, Plug } from "lucide-react";
+import { Menu, X, LayoutDashboard, CheckSquare, Factory, Warehouse, ShoppingCart, Receipt, BarChart3, Users, Store, Settings, Route, UserCog, Landmark, Scale, Gauge, Plug, Megaphone } from "lucide-react";
+import { moduloDeRuta, puedeVer, nombreRol, type Permisos } from "@/lib/permisos";
 import { cn } from "@/lib/utils";
 import { logout } from "@/app/(auth)/login/actions";
 import { Toast } from "@/components/ui/client";
 
-type Item = { href: string; label: string; icon: typeof Menu; also?: string[]; roles?: string[] };
+type Item = { href: string; label: string; icon: typeof Menu; also?: string[] };
 const grupos: { titulo: string; items: Item[] }[] = [
   { titulo: "Operación", items: [
-    { href: "/", label: "Inicio", icon: LayoutDashboard, roles: ["admin"] },
+    { href: "/", label: "Inicio", icon: LayoutDashboard },
     { href: "/rutas", label: "Rutas y visitas", icon: Route, also: ["/visitas"] },
     { href: "/puntos-venta", label: "Puntos de venta", icon: Store },
-    { href: "/pedidos", label: "Pedidos", icon: ShoppingCart, roles: ["admin"] },
-    { href: "/clientes", label: "Clientes", icon: Users, roles: ["admin"] },
+    { href: "/pedidos", label: "Pedidos", icon: ShoppingCart },
+    { href: "/clientes", label: "Clientes", icon: Users },
     { href: "/tareas", label: "Tareas", icon: CheckSquare },
   ]},
   { titulo: "Producto", items: [
-    { href: "/lotes", label: "Producción", icon: Factory, also: ["/maquiladores"], roles: ["admin"] },
-    { href: "/inventario", label: "Inventario", icon: Warehouse, roles: ["admin"] },
+    { href: "/lotes", label: "Producción", icon: Factory, also: ["/maquiladores"] },
+    { href: "/inventario", label: "Inventario", icon: Warehouse },
   ]},
   { titulo: "Finanzas", items: [
-    { href: "/gastos", label: "Gastos y marketing", icon: Receipt, also: ["/marketing"], roles: ["admin"] },
-    { href: "/resultados", label: "Resultados", icon: BarChart3, roles: ["admin"] },
+    { href: "/gastos", label: "Gastos", icon: Receipt },
+    { href: "/marketing", label: "Marketing", icon: Megaphone },
+    { href: "/resultados", label: "Resultados", icon: BarChart3 },
   ]},
   { titulo: "Dirección", items: [
-    { href: "/resumen", label: "Dashboard", icon: Gauge, roles: ["admin"] },
-    { href: "/consejo", label: "Consejo", icon: Landmark, roles: ["admin"] },
-    { href: "/legal", label: "Legal", icon: Scale, roles: ["admin"] },
+    { href: "/resumen", label: "Dashboard", icon: Gauge },
+    { href: "/consejo", label: "Consejo", icon: Landmark },
+    { href: "/legal", label: "Legal", icon: Scale },
   ]},
   { titulo: "Configuración", items: [
-    { href: "/productos", label: "Productos y almacén", icon: Settings, roles: ["admin"] },
-    { href: "/usuarios", label: "Usuarios", icon: UserCog, roles: ["admin"] },
-    { href: "/integraciones", label: "Integraciones", icon: Plug, roles: ["admin"] },
+    { href: "/productos", label: "Productos y almacén", icon: Settings },
+    { href: "/usuarios", label: "Usuarios", icon: UserCog },
+    { href: "/integraciones", label: "Integraciones", icon: Plug },
   ]},
 ];
 
-export function Shell({ email, rol, nombre, logo, children }: { email?: string; rol: string; nombre: string; logo: ReactNode; children: ReactNode }) {
+export function Shell({ email, rol, permisos, nombre, logo, children }: { email?: string; rol: string; permisos: Permisos; nombre: string; logo: ReactNode; children: ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const activo = (href: string, also?: string[]) => href === "/" ? path === "/" : [href, ...(also ?? [])].some((h) => path.startsWith(h));
@@ -66,7 +68,7 @@ export function Shell({ email, rol, nombre, logo, children }: { email?: string; 
           <button onClick={() => setOpen(false)} aria-label="Cerrar menú" className="md:hidden p-1"><X size={22} /></button>
         </div>
         <nav className="px-3 space-y-4">
-          {grupos.map((g) => ({ ...g, items: g.items.filter((i) => !i.roles || i.roles.includes(rol)) })).filter((g) => g.items.length).map((g) => (
+          {grupos.map((g) => ({ ...g, items: g.items.filter((i) => { const m = moduloDeRuta(i.href); return !m || puedeVer(permisos, m); }) })).filter((g) => g.items.length).map((g) => (
             <div key={g.titulo}>
               <p className="px-3 mb-1 text-[11px] uppercase tracking-wider text-white/40">{g.titulo}</p>
               <div className="space-y-0.5">
@@ -84,7 +86,7 @@ export function Shell({ email, rol, nombre, logo, children }: { email?: string; 
         </nav>
         <div className="mt-auto px-5 py-4 border-t border-white/10">
           <p className="text-xs text-white/60 truncate">{email}</p>
-          <p className="text-[11px] text-white/40">{rol === "admin" ? "Administrador" : "Rutas"}</p>
+          <p className="text-[11px] text-white/40">{nombreRol(rol)}</p>
           <form action={logout}><button className="text-xs text-white/80 hover:text-white mt-1">Cerrar sesión</button></form>
         </div>
       </aside>

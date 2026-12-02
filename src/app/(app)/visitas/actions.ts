@@ -1,11 +1,14 @@
 "use server";
 
+import { sinPermiso } from "@/lib/sesion";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Result } from "@/components/ui/client";
 
 export async function registrarVisita(_p: Result, fd: FormData): Promise<Result> {
+  const sinAcceso = await sinPermiso("rutas"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const pvId = String(fd.get("punto_venta_id") ?? "");
   if (!pvId) return { error: "Falta el punto de venta." };
@@ -40,6 +43,7 @@ export async function registrarVisita(_p: Result, fd: FormData): Promise<Result>
 }
 
 export async function eliminarVisita(id: string): Promise<Result> {
+  const sinAcceso = await sinPermiso("rutas"); if (sinAcceso) return { error: sinAcceso };
   const supabase = await createClient();
   const { data: v } = await supabase.from("visitas").select("pedido_id, repuesto").eq("id", id).single();
   if (!v) return { error: "Visita no encontrada." };

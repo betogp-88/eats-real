@@ -3,6 +3,10 @@ export const tabsProduccion = [
   { key: "maquiladores", href: "/maquiladores", label: "Maquiladores" },
 ];
 export const tabsGastos = [
-  { key: "operativos", href: "/gastos", label: "Gastos operativos" },
-  { key: "marketing", href: "/gastos?tab=marketing", label: "Marketing" },
+  { key: "registro", href: "/gastos", label: "Gastos" },
+  { key: "configuracion", href: "/gastos/configuracion", label: "Categorías y proveedores" },
+];
+export const tabsMarketing = [
+  { key: "campanas", href: "/marketing", label: "Campañas" },
+  { key: "gastos", href: "/marketing/gastos", label: "Gasto y resultados" },
 ];
