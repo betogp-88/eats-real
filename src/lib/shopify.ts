@@ -56,6 +56,28 @@ export async function sincronizarShopify(dias = 7) {
   }
 }
 
+type Paquete = { nombre: string; componentes: { producto_id: string; cantidad: number }[] };
+
+/** Paquetes por SKU de Shopify. Sin composición fija, se reparten parejo entre las frutas activas. */
+async function cargarPaquetes(sb: ReturnType<typeof createAdminClient>) {
+  const mapa = new Map<string, Paquete>();
+  const { data: paqs, error } = await sb.from("paquetes").select("nombre, shopify_sku, piezas, activo, paquete_componentes(producto_id, cantidad)").eq("activo", true);
+  if (error) return mapa; // migración 0010 aún no aplicada
+  const { data: frutas } = await sb.from("productos").select("id").eq("activo", true).eq("categoria", "fruta").order("nombre");
+  for (const p of paqs ?? []) {
+    let componentes = (p.paquete_componentes ?? []) as { producto_id: string; cantidad: number }[];
+    if (!componentes.length) componentes = repartirParejo(p.piezas, (frutas ?? []).map((f) => f.id));
+    mapa.set(p.shopify_sku.trim().toLowerCase(), { nombre: p.nombre, componentes });
+  }
+  return mapa;
+}
+
+export function repartirParejo(piezas: number, productos: string[]) {
+  if (!productos.length) return [];
+  const base = Math.floor(piezas / productos.length), resto = piezas % productos.length;
+  return productos.map((producto_id, i) => ({ producto_id, cantidad: base + (i < resto ? 1 : 0) })).filter((c) => c.cantidad > 0);
+}
+
 const CAMPOS_CLIENTE = "customer { email displayName phone }";
 
 async function sincronizar(dias: number) {
@@ -69,6 +91,7 @@ async function sincronizar(dias: number) {
   const { data: productos } = await sb.from("productos").select("id, sku, shopify_sku, precio_web, precio_lista");
   const porSku = new Map<string, { id: string }>();
   for (const p of productos ?? []) { if (p.shopify_sku) porSku.set(p.shopify_sku.trim().toLowerCase(), p); porSku.set(p.sku.trim().toLowerCase(), p); }
+  const paquetes = await cargarPaquetes(sb);
 
   // Pedidos
   let cursor: string | null = null, nuevos = 0, existentes = 0, despachados = 0;
@@ -109,13 +132,27 @@ async function sincronizar(dias: number) {
         if (c) cliente_id = c.id;
         else { const { data: n } = await sb.from("clientes").insert({ nombre: o.customer?.displayName || email, email, telefono: o.customer?.phone ?? null, canal_origen: "shopify" }).select("id").single(); cliente_id = n?.id ?? null; }
       }
-      const lineas: { producto_id: string; cantidad: number; precio_unitario: number }[] = [];
+      const porProducto = new Map<string, { cantidad: number; importe: number }>();
+      const sumar = (producto_id: string, cantidad: number, importe: number) => {
+        const l = porProducto.get(producto_id) ?? { cantidad: 0, importe: 0 };
+        l.cantidad += cantidad; l.importe += importe; porProducto.set(producto_id, l);
+      };
       for (const li of o.lineItems.nodes) {
-        const sku = (li.variant?.sku ?? li.sku ?? "").trim().toLowerCase();
+        const skuOriginal = li.variant?.sku ?? li.sku ?? "";
+        const sku = skuOriginal.trim().toLowerCase();
+        const importe = Number(li.originalUnitPriceSet.shopMoney.amount) * li.quantity;
+        const paquete = sku ? paquetes.get(sku) : undefined;
+        if (paquete) {
+          const piezas = paquete.componentes.reduce((a, c) => a + c.cantidad, 0) * li.quantity;
+          if (!piezas) { errores.push(`${o.name}: el paquete «${paquete.nombre}» no tiene productos activos para repartir`); continue; }
+          for (const c of paquete.componentes) sumar(c.producto_id, c.cantidad * li.quantity, importe * (c.cantidad * li.quantity) / piezas);
+          continue;
+        }
         const p = sku ? porSku.get(sku) : undefined;
-        if (!p) { errores.push(`${o.name}: «${li.title}» (SKU «${li.variant?.sku ?? li.sku ?? "sin SKU"}») no coincide con ningún producto; ponle ese SKU en «SKU en Shopify» del catálogo`); continue; }
-        lineas.push({ producto_id: p.id, cantidad: li.quantity, precio_unitario: Number(li.originalUnitPriceSet.shopMoney.amount) });
+        if (!p) { errores.push(`${o.name}: «${li.title}» (SKU «${skuOriginal || "sin SKU"}») no coincide con ningún producto ni paquete; ponle ese SKU en el catálogo`); continue; }
+        sumar(p.id, li.quantity, importe);
       }
+      const lineas = [...porProducto].map(([producto_id, l]) => ({ producto_id, cantidad: l.cantidad, precio_unitario: Math.round((l.importe / l.cantidad) * 100) / 100 }));
       if (!lineas.length) continue;
       const { data: ped, error } = await sb.from("pedidos").insert({
         canal: "shopify", ref_externa: o.name, fecha, cliente_id, cliente_nombre: o.customer?.displayName ?? null, cliente_email: email,

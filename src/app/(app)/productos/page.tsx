@@ -7,9 +7,10 @@ import { crearUbicacion, toggleUbicacion } from "./actions";
 
 export default async function ProductosPage() {
   const supabase = await createClient();
-  const [{ data: productos }, { data: ubicaciones }] = await Promise.all([
+  const [{ data: productos }, { data: ubicaciones }, { data: paquetes }] = await Promise.all([
     supabase.from("productos").select("*").order("nombre"),
     supabase.from("ubicaciones").select("*").in("tipo", ["almacen", "merma"]).order("tipo").order("nombre"),
+    supabase.from("paquetes").select("id, nombre, shopify_sku, piezas, precio, activo, paquete_componentes(cantidad, productos(nombre))").order("piezas"),
   ]);
 
   return (
@@ -31,6 +32,28 @@ export default async function ProductosPage() {
                   <td className="text-right"><Link href={`/productos/${p.id}`} className="text-brand hover:underline">Editar</Link></td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+      <Card title="Paquetes de Shopify" className="mb-4" padded={false} actions={<LinkButton href="/productos/paquetes/nuevo" variant="secondary">Nuevo paquete</LinkButton>}>
+        {!paquetes?.length ? <Empty>Sin paquetes. Al sincronizar, un paquete se reparte en sus frutas para descontar inventario.</Empty> : (
+          <table>
+            <thead><tr><th>Paquete</th><th>SKU Shopify</th><th className="text-right">Piezas</th><th className="text-right">Precio</th><th>Composición</th><th></th></tr></thead>
+            <tbody>
+              {paquetes.map((q) => {
+                const comp = (q.paquete_componentes ?? []) as unknown as { cantidad: number; productos: { nombre: string } | null }[];
+                return (
+                  <tr key={q.id} className={!q.activo ? "opacity-50" : ""}>
+                    <td className="font-medium">{q.nombre} {!q.activo && <Badge>Inactivo</Badge>}</td>
+                    <td className="font-mono text-xs">{q.shopify_sku}</td>
+                    <td className="text-right">{q.piezas}</td>
+                    <td className="text-right">{q.precio != null ? money(q.precio) : "—"}</td>
+                    <td className="text-xs text-ink-soft">{comp.length ? comp.map((c) => `${c.productos?.nombre ?? "?"} ${c.cantidad}`).join(" · ") : "Surtido parejo"}</td>
+                    <td className="text-right"><Link href={`/productos/paquetes/${q.id}`} className="text-brand hover:underline">Editar</Link></td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}

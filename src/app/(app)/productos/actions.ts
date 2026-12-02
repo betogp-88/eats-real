@@ -59,3 +59,40 @@ export async function toggleUbicacion(id: string, activo: boolean): Promise<Resu
   revalidatePath("/productos"); revalidatePath("/inventario");
   return { ok: activo ? "Ubicación activada." : "Ubicación desactivada." };
 }
+
+/** Crea o actualiza un paquete de Shopify y su composición (vacía = surtido parejo). */
+export async function guardarPaquete(id: string | null, _p: Result, fd: FormData): Promise<Result> {
+  const supabase = await createClient();
+  const datos = {
+    nombre: String(fd.get("nombre") ?? "").trim(),
+    shopify_sku: String(fd.get("shopify_sku") ?? "").trim(),
+    piezas: Number(fd.get("piezas") ?? 0),
+    precio: Number(fd.get("precio") ?? "") || null,
+    activo: fd.get("activo") === "on",
+  };
+  if (!datos.nombre || !datos.shopify_sku || !(datos.piezas > 0)) return { error: "Nombre, SKU de Shopify y piezas son obligatorios." };
+  const componentes = [...fd.entries()]
+    .filter(([k]) => k.startsWith("comp_"))
+    .map(([k, v]) => ({ producto_id: k.slice(5), cantidad: Number(v) || 0 }))
+    .filter((c) => c.cantidad > 0);
+  const suma = componentes.reduce((a, c) => a + c.cantidad, 0);
+  if (componentes.length && suma !== datos.piezas) return { error: `La composición suma ${suma} piezas y el paquete tiene ${datos.piezas}. Ajusta las cantidades o déjalas en cero para repartir parejo.` };
+
+  let paqueteId = id;
+  if (id) {
+    const { error } = await supabase.from("paquetes").update(datos).eq("id", id);
+    if (error) return { error: error.message.includes("duplicate") ? "Ya existe un paquete con ese SKU." : error.message };
+  } else {
+    const { data, error } = await supabase.from("paquetes").insert(datos).select("id").single();
+    if (error) return { error: error.message.includes("duplicate") ? "Ya existe un paquete con ese SKU." : error.message };
+    paqueteId = data.id;
+  }
+  const { error: e1 } = await supabase.from("paquete_componentes").delete().eq("paquete_id", paqueteId!);
+  if (e1) return { error: e1.message };
+  if (componentes.length) {
+    const { error: e2 } = await supabase.from("paquete_componentes").insert(componentes.map((c) => ({ ...c, paquete_id: paqueteId })));
+    if (e2) return { error: e2.message };
+  }
+  revalidatePath("/productos");
+  redirect("/productos?ok=Paquete+guardado");
+}

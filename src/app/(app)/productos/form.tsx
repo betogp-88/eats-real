@@ -19,7 +19,7 @@ export function ProductoForm({ producto }: { producto?: Producto }) {
         <Field label="Precio web"><MoneyInput name="precio_web" defaultValue={producto?.precio_web ?? ""} placeholder="igual al de lista" /></Field>
         <Field label="Precio Amazon"><MoneyInput name="precio_amazon" defaultValue={producto?.precio_amazon ?? ""} /></Field>
         <Field label="Inventario mínimo" hint="Alerta en el dashboard al llegar aquí"><input name="minimo" type="number" min={0} defaultValue={producto?.minimo ?? 0} /></Field>
-        <Field label="SKU en Shopify" hint="Para la sincronización futura"><input name="shopify_sku" defaultValue={producto?.shopify_sku ?? ""} /></Field>
+        <Field label="SKU en Shopify" hint="Tal como está en la tienda (p. ej. Fr12)"><input name="shopify_sku" defaultValue={producto?.shopify_sku ?? ""} /></Field>
         <Field label="SKU en Amazon" hint="Tal como aparece en el reporte de pedidos"><input name="amazon_sku" defaultValue={producto?.amazon_sku ?? ""} /></Field>
         <Field label="Color de etiqueta"><input name="color" type="color" defaultValue={producto?.color ?? "#0e4138"} /></Field>
         <Switch name="activo" defaultChecked={producto?.activo ?? true} label="Activo (aparece en pedidos y lotes)" className="self-end pb-2" />
