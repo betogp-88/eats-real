@@ -13,7 +13,7 @@ Next.js (App Router) · TypeScript · Tailwind · Supabase (Postgres + Auth) · 
 ### 1. Base de datos (Supabase)
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_init.sql`, `supabase/seed.sql`, `supabase/migrations/0002_clientes_puntos_venta.sql`, `supabase/migrations/0003_tareas.sql`, `supabase/migrations/0004_membresias.sql`, `supabase/migrations/0006_zona_puntos_venta.sql`, `supabase/migrations/0007_rutas_visitas.sql`, `supabase/migrations/0008_consejo_legal.sql`, `supabase/migrations/0009_dashboard.sql`, `supabase/migrations/0010_paquetes.sql`, `supabase/migrations/0011_envios.sql`, `supabase/migrations/0012_recepciones.sql`, `supabase/migrations/0013_pruebas.sql` y `supabase/migrations/0014_roles_gastos_marketing.sql`.
+2. En **SQL Editor**, ejecuta en orden `supabase/migrations/0001_init.sql`, `supabase/seed.sql`, `supabase/migrations/0002_clientes_puntos_venta.sql`, `supabase/migrations/0003_tareas.sql`, `supabase/migrations/0004_membresias.sql`, `supabase/migrations/0006_zona_puntos_venta.sql`, `supabase/migrations/0007_rutas_visitas.sql`, `supabase/migrations/0008_consejo_legal.sql`, `supabase/migrations/0009_dashboard.sql`, `supabase/migrations/0010_paquetes.sql`, `supabase/migrations/0011_envios.sql`, `supabase/migrations/0012_recepciones.sql`, `supabase/migrations/0013_pruebas.sql`, `supabase/migrations/0014_roles_gastos_marketing.sql` y `supabase/migrations/0015_reinicio_where.sql`.
 3. En **Authentication → Users**, crea los usuarios de los socios (correo y contraseña). No hay registro público.
 4. En **Settings → API** copia la URL del proyecto y la clave `anon`.
 

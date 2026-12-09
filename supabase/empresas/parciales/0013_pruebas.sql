@@ -24,36 +24,36 @@ declare r jsonb := '{}'::jsonb; n integer;
 begin
   if not public.es_admin('__EMPRESA__') then raise exception 'Solo un administrador puede borrar datos'; end if;
   -- Operación
-  delete from visitas;          get diagnostics n = row_count; r := r || jsonb_build_object('visitas', n);
-  delete from despachos;        get diagnostics n = row_count; r := r || jsonb_build_object('despachos', n);
-  delete from pedido_lineas;
-  delete from pedidos;          get diagnostics n = row_count; r := r || jsonb_build_object('pedidos', n);
-  delete from movimientos_inv;  get diagnostics n = row_count; r := r || jsonb_build_object('movimientos_inventario', n);
-  delete from lote_costos;
-  delete from lotes;            get diagnostics n = row_count; r := r || jsonb_build_object('lotes', n);
-  delete from recepciones;
-  delete from gastos;           get diagnostics n = row_count; r := r || jsonb_build_object('gastos', n);
-  delete from gastos_marketing; get diagnostics n = row_count; r := r || jsonb_build_object('marketing', n);
-  delete from web_diario;
-  delete from sync_log;
+  delete from visitas where true;          get diagnostics n = row_count; r := r || jsonb_build_object('visitas', n);
+  delete from despachos where true;        get diagnostics n = row_count; r := r || jsonb_build_object('despachos', n);
+  delete from pedido_lineas where true;
+  delete from pedidos where true;          get diagnostics n = row_count; r := r || jsonb_build_object('pedidos', n);
+  delete from movimientos_inv where true;  get diagnostics n = row_count; r := r || jsonb_build_object('movimientos_inventario', n);
+  delete from lote_costos where true;
+  delete from lotes where true;            get diagnostics n = row_count; r := r || jsonb_build_object('lotes', n);
+  delete from recepciones where true;
+  delete from gastos where true;           get diagnostics n = row_count; r := r || jsonb_build_object('gastos', n);
+  delete from gastos_marketing where true; get diagnostics n = row_count; r := r || jsonb_build_object('marketing', n);
+  delete from web_diario where true;
+  delete from sync_log where true;
   if 'clientes' = any(p_grupos) then
-    delete from clientes; get diagnostics n = row_count; r := r || jsonb_build_object('clientes', n);
+    delete from clientes where true; get diagnostics n = row_count; r := r || jsonb_build_object('clientes', n);
   end if;
   if 'puntos_venta' = any(p_grupos) then
     update documentos_legales set punto_venta_id = null where punto_venta_id is not null;
-    delete from puntos_venta; get diagnostics n = row_count; r := r || jsonb_build_object('puntos_venta', n);
+    delete from puntos_venta where true; get diagnostics n = row_count; r := r || jsonb_build_object('puntos_venta', n);
     delete from ubicaciones where tipo = 'consignacion';
-    delete from rutas; get diagnostics n = row_count; r := r || jsonb_build_object('rutas', n);
+    delete from rutas where true; get diagnostics n = row_count; r := r || jsonb_build_object('rutas', n);
   end if;
   if 'maquiladores' = any(p_grupos) then
-    delete from maquiladores; get diagnostics n = row_count; r := r || jsonb_build_object('maquiladores', n);
+    delete from maquiladores where true; get diagnostics n = row_count; r := r || jsonb_build_object('maquiladores', n);
   end if;
   if 'direccion' = any(p_grupos) then
-    delete from compromisos;
-    delete from juntas;        get diagnostics n = row_count; r := r || jsonb_build_object('juntas', n);
-    delete from tareas;        get diagnostics n = row_count; r := r || jsonb_build_object('tareas', n);
-    delete from notas;         get diagnostics n = row_count; r := r || jsonb_build_object('notas', n);
-    delete from metas_avances;
+    delete from compromisos where true;
+    delete from juntas where true;        get diagnostics n = row_count; r := r || jsonb_build_object('juntas', n);
+    delete from tareas where true;        get diagnostics n = row_count; r := r || jsonb_build_object('tareas', n);
+    delete from notas where true;         get diagnostics n = row_count; r := r || jsonb_build_object('notas', n);
+    delete from metas_avances where true;
   end if;
   return r;
 end $$;
