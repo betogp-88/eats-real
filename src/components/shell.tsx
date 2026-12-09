@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { Menu, X, LayoutDashboard, CheckSquare, Factory, Warehouse, ShoppingCart, Receipt, BarChart3, Users, Store, Settings, Route, UserCog, Landmark, Scale, Gauge, Plug, Megaphone } from "lucide-react";
 import { moduloDeRuta, puedeVer, nombreRol, type Permisos } from "@/lib/permisos";
 import { cn } from "@/lib/utils";
@@ -43,6 +43,21 @@ const grupos: { titulo: string; items: Item[] }[] = [
 export function Shell({ email, rol, permisos, nombre, logo, children }: { email?: string; rol: string; permisos: Permisos; nombre: string; logo: ReactNode; children: ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
+
+  // Tecla N: en cualquier pantalla aprieta el primer botón «Nuevo…» o «Nueva…» del contenido
+  useEffect(() => {
+    const alPresionar = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "n" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+      if (document.querySelector("dialog[open]")) return;
+      const boton = [...document.querySelectorAll<HTMLElement>("main a, main button")]
+        .find((el) => /^\s*\+?\s*nuev[oa]\b/i.test(el.textContent ?? "") && el.offsetParent !== null && !(el as HTMLButtonElement).disabled);
+      if (boton) { e.preventDefault(); boton.click(); }
+    };
+    window.addEventListener("keydown", alPresionar);
+    return () => window.removeEventListener("keydown", alPresionar);
+  }, []);
   const activo = (href: string, also?: string[]) => href === "/" ? path === "/" : [href, ...(also ?? [])].some((h) => path.startsWith(h));
 
   return (

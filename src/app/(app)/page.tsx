@@ -58,7 +58,7 @@ export default async function Home() {
     <>
       <PageHeader title="Inicio" subtitle="Lo que hay que hacer hoy y cómo va el mes"
         actions={<><LinkButton href="/pedidos/nuevo" variant="accent">Nuevo pedido<Tecla>N</Tecla></LinkButton><LinkButton href="/lotes/nuevo" variant="secondary">Nuevo lote<Tecla>L</Tecla></LinkButton><LinkButton href="/clientes/nuevo" variant="secondary">Nuevo cliente<Tecla>C</Tecla></LinkButton></>} />
-      <Atajos teclas={{ n: "/pedidos/nuevo", l: "/lotes/nuevo", c: "/clientes/nuevo" }} />
+      <Atajos teclas={{ l: "/lotes/nuevo", c: "/clientes/nuevo" }} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <Stat label="Ventas del mes" value={money(ventas)} />
         {verUtilidad ? <>
