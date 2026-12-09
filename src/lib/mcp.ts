@@ -8,7 +8,7 @@ import { resumenDelMes, marketingDelMes, webDelMes, CANALES_META } from "@/lib/d
 import { kpisDelMes, nombreMes } from "@/lib/consejo";
 import { sugerirDespacho, asignacionesDe } from "@/lib/fifo";
 import { mesActual } from "@/lib/utils";
-import { sincronizarShopify, publicarInventarioShopify, shopifyConfigurado } from "@/lib/shopify";
+import { sincronizarShopify, publicarInventarioShopify, shopifyConfigurado, analizarShopify } from "@/lib/shopify";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = SupabaseClient<any, string, string, any, any>;
 
@@ -113,6 +113,15 @@ export function crearHandlerMcp(ctx: Contexto) {
     }, async ({ dias }) => {
       if (!shopifyConfigurado()) return fail("Shopify no está configurado en esta empresa.");
       try { const r = await sincronizarShopify(dias); return ok({ resumen: r.resumen, avisos: r.errores }); } catch (e) { return fail(e instanceof Error ? e.message : "Error al sincronizar"); }
+    });
+
+    server.registerTool("analizar_shopify", {
+      title: "Analizar historial de Shopify",
+      description: "Solo lectura: lee directo de Shopify los pedidos entre dos fechas y regresa ventas por mes, productos, día de la semana, origen, cupones y recompra. No guarda nada.",
+      inputSchema: z.object({ desde: z.string().describe("YYYY-MM-DD"), hasta: z.string().describe("YYYY-MM-DD") }),
+    }, async ({ desde, hasta }) => {
+      if (!shopifyConfigurado()) return fail("Shopify no está configurado en esta empresa.");
+      try { return ok(await analizarShopify(desde, hasta)); } catch (e) { return fail(e instanceof Error ? e.message : "Error al leer Shopify"); }
     });
 
     server.registerTool("publicar_inventario_shopify", {

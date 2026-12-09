@@ -311,3 +311,71 @@ export async function publicarInventarioShopify(): Promise<{ actualizados: numbe
   }
   return { actualizados: cambios.length, sinCambio, avisos };
 }
+
+/**
+ * Análisis de solo lectura del historial de pedidos de Shopify entre dos fechas (YYYY-MM-DD).
+ * No escribe nada en la app ni en Shopify. Agrega por mes, producto, día de la semana y clientes.
+ */
+export async function analizarShopify(desde: string, hasta: string) {
+  type O = {
+    name: string; createdAt: string; cancelledAt: string | null; displayFinancialStatus: string; sourceName: string | null;
+    customer?: { id: string } | null;
+    currentSubtotalPriceSet: { shopMoney: { amount: string } }; currentTotalDiscountsSet: { shopMoney: { amount: string } };
+    totalShippingPriceSet: { shopMoney: { amount: string } }; totalRefundedSet: { shopMoney: { amount: string } };
+    discountCodes: string[];
+    lineItems: { nodes: { title: string; quantity: number; sku: string | null; originalUnitPriceSet: { shopMoney: { amount: string } } }[] };
+  };
+  type P = { orders: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: O[] } };
+  const campos = (cliente: boolean) => `query($q: String!, $after: String) { orders(first: 100, query: $q, after: $after, sortKey: CREATED_AT) {
+    pageInfo { hasNextPage endCursor }
+    nodes { name createdAt cancelledAt displayFinancialStatus sourceName ${cliente ? "customer { id }" : ""} discountCodes
+      currentSubtotalPriceSet { shopMoney { amount } } currentTotalDiscountsSet { shopMoney { amount } }
+      totalShippingPriceSet { shopMoney { amount } } totalRefundedSet { shopMoney { amount } }
+      lineItems(first: 50) { nodes { title quantity sku originalUnitPriceSet { shopMoney { amount } } } } } } }`;
+  const q = `created_at:>='${desde}' created_at:<='${hasta}T23:59:59'`;
+  let conCliente = true, cursor: string | null = null;
+  const ordenes: O[] = [];
+  do {
+    let data: P;
+    try { data = await gql<P>(campos(conCliente), { q, after: cursor }); }
+    catch (e) { if (conCliente && e instanceof Error && /customer|protected|access/i.test(e.message)) { conCliente = false; continue; } throw e; }
+    ordenes.push(...data.orders.nodes);
+    cursor = data.orders.pageInfo.hasNextPage ? data.orders.pageInfo.endCursor : null;
+  } while (cursor && ordenes.length < 5000);
+
+  const n = (m: { shopMoney: { amount: string } }) => Number(m.shopMoney.amount);
+  const validas = ordenes.filter((o) => !o.cancelledAt);
+  const porMes = new Map<string, { pedidos: number; ventas: number; descuentos: number; envio: number; reembolsos: number; unidades: number; clientes: Set<string> }>();
+  const porProducto = new Map<string, { unidades: number; ventas: number; pedidos: number }>();
+  const porDia = Array.from({ length: 7 }, () => ({ pedidos: 0, ventas: 0 }));
+  const porCanal = new Map<string, number>();
+  const cupones = new Map<string, { usos: number; descuento: number }>();
+  const pedidosPorCliente = new Map<string, number>();
+  for (const o of validas) {
+    const mes = o.createdAt.slice(0, 7);
+    const m = porMes.get(mes) ?? { pedidos: 0, ventas: 0, descuentos: 0, envio: 0, reembolsos: 0, unidades: 0, clientes: new Set<string>() };
+    const neto = n(o.currentSubtotalPriceSet) - n(o.currentTotalDiscountsSet);
+    m.pedidos++; m.ventas += neto; m.descuentos += n(o.currentTotalDiscountsSet); m.envio += n(o.totalShippingPriceSet); m.reembolsos += n(o.totalRefundedSet);
+    if (o.customer?.id) { m.clientes.add(o.customer.id); pedidosPorCliente.set(o.customer.id, (pedidosPorCliente.get(o.customer.id) ?? 0) + 1); }
+    for (const li of o.lineItems.nodes) {
+      m.unidades += li.quantity;
+      const p = porProducto.get(li.title) ?? { unidades: 0, ventas: 0, pedidos: 0 };
+      p.unidades += li.quantity; p.ventas += li.quantity * n(li.originalUnitPriceSet); p.pedidos++;
+      porProducto.set(li.title, p);
+    }
+    porMes.set(mes, m);
+    const d = porDia[new Date(o.createdAt).getUTCDay()]; d.pedidos++; d.ventas += neto;
+    porCanal.set(o.sourceName ?? "otro", (porCanal.get(o.sourceName ?? "otro") ?? 0) + 1);
+    for (const c of o.discountCodes ?? []) { const x = cupones.get(c) ?? { usos: 0, descuento: 0 }; x.usos++; x.descuento += n(o.currentTotalDiscountsSet); cupones.set(c, x); }
+  }
+  const recurrentes = [...pedidosPorCliente.values()].filter((v) => v > 1).length;
+  return {
+    periodo: { desde, hasta }, pedidos: validas.length, cancelados: ordenes.length - validas.length, datos_de_cliente: conCliente,
+    por_mes: [...porMes.entries()].sort().map(([mes, m]) => ({ mes, pedidos: m.pedidos, ventas_netas: Math.round(m.ventas), descuentos: Math.round(m.descuentos), envio_cobrado: Math.round(m.envio), reembolsos: Math.round(m.reembolsos), unidades: m.unidades, clientes: m.clientes.size, ticket: m.pedidos ? Math.round(m.ventas / m.pedidos) : 0 })),
+    por_producto: [...porProducto.entries()].sort((a, b) => b[1].ventas - a[1].ventas).map(([titulo, p]) => ({ titulo, ...p, ventas: Math.round(p.ventas) })),
+    por_dia_semana: ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"].map((dia, i) => ({ dia, ...porDia[i], ventas: Math.round(porDia[i].ventas) })),
+    por_origen: Object.fromEntries(porCanal),
+    cupones: [...cupones.entries()].sort((a, b) => b[1].usos - a[1].usos).slice(0, 15).map(([codigo, c]) => ({ codigo, ...c, descuento: Math.round(c.descuento) })),
+    clientes: conCliente ? { unicos: pedidosPorCliente.size, recurrentes, tasa_recompra: pedidosPorCliente.size ? Math.round((recurrentes / pedidosPorCliente.size) * 1000) / 10 : 0 } : null,
+  };
+}
