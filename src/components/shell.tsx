@@ -40,6 +40,12 @@ const grupos: { titulo: string; items: Item[] }[] = [
   ]},
 ];
 
+/** Primer botón visible «Nuevo…» o «Nueva…» del contenido (el que activa la tecla N). */
+function botonNuevo() {
+  return [...document.querySelectorAll<HTMLElement>("main a, main button")]
+    .find((el) => /^\s*\+?\s*nuev[oa]\b/i.test(el.textContent ?? "") && el.offsetParent !== null && !(el as HTMLButtonElement).disabled) ?? null;
+}
+
 export function Shell({ email, rol, permisos, nombre, logo, children }: { email?: string; rol: string; permisos: Permisos; nombre: string; logo: ReactNode; children: ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -51,12 +57,25 @@ export function Shell({ email, rol, permisos, nombre, logo, children }: { email?
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
       if (document.querySelector("dialog[open]")) return;
-      const boton = [...document.querySelectorAll<HTMLElement>("main a, main button")]
-        .find((el) => /^\s*\+?\s*nuev[oa]\b/i.test(el.textContent ?? "") && el.offsetParent !== null && !(el as HTMLButtonElement).disabled);
+      const boton = botonNuevo();
       if (boton) { e.preventDefault(); boton.click(); }
     };
+    // Marca con «N» el botón que se apretaría; se recalcula cuando cambia el contenido
+    let pendiente = 0;
+    const marcar = () => {
+      cancelAnimationFrame(pendiente);
+      pendiente = requestAnimationFrame(() => {
+        const boton = botonNuevo();
+        document.querySelectorAll("[data-atajo-n]").forEach((el) => { if (el !== boton) el.removeAttribute("data-atajo-n"); });
+        if (boton && !boton.hasAttribute("data-atajo-n")) boton.setAttribute("data-atajo-n", "");
+      });
+    };
+    const main = document.querySelector("main");
+    const mo = new MutationObserver(marcar);
+    if (main) mo.observe(main, { childList: true, subtree: true });
+    marcar();
     window.addEventListener("keydown", alPresionar);
-    return () => window.removeEventListener("keydown", alPresionar);
+    return () => { window.removeEventListener("keydown", alPresionar); mo.disconnect(); cancelAnimationFrame(pendiente); };
   }, []);
   const activo = (href: string, also?: string[]) => href === "/" ? path === "/" : [href, ...(also ?? [])].some((h) => path.startsWith(h));
 
